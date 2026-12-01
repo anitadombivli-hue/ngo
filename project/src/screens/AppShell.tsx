@@ -3,7 +3,6 @@ import {
   LayoutGrid,
   FolderKanban,
   ListTodo,
-  Archive,
   KeyRound,
   LogOut,
   Menu,
@@ -17,7 +16,6 @@ export type View =
   | 'dashboard'
   | 'projects'
   | 'tasks'
-  | 'archived'
   | 'password';
 
 interface NavItem {
@@ -31,7 +29,6 @@ const NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid, roles: ['Admin', 'Project_Manager', 'Coordinator'] },
   { id: 'projects', label: 'Projects', icon: FolderKanban, roles: ['Admin', 'Project_Manager', 'Coordinator'] },
   { id: 'tasks', label: 'Tasks', icon: ListTodo, roles: ['Admin', 'Project_Manager', 'Coordinator'] },
-  { id: 'archived', label: 'Archived', icon: Archive, roles: ['Admin'] },
   { id: 'password', label: 'Change Password', icon: KeyRound, roles: ['Admin', 'Project_Manager', 'Coordinator'] },
 ];
 

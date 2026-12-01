@@ -138,7 +138,7 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
     <Modal open={open} onClose={onClose} title={editing ? 'Edit Project' : 'Create New Project'} size="lg">
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
-          <label className="field-label">Title</label>
+          <label className="field-label">Project Title</label>
           <input className="field-input" value={title} onChange={(e) => setTitle(e.target.value)} required />
           {errors.pro_title && <p className="field-error">{errors.pro_title}</p>}
         </div>

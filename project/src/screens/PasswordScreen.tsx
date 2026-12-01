@@ -18,8 +18,8 @@ export function PasswordScreen() {
     setErrors({});
     setFormError('');
 
-    if (next.length < 8 || next.length > 72) {
-      setErrors((p) => ({ ...p, new_password: 'New password must be 8 to 72 characters.' }));
+    if (next.length < 8 || next.length > 16) {
+      setErrors((p) => ({ ...p, new_password: 'New password must be 8 to 16 characters.' }));
       return;
     }
     if (next === current) {
@@ -66,6 +66,7 @@ export function PasswordScreen() {
               onChange={(e) => setCurrent(e.target.value)}
               required
               autoComplete="current-password"
+              maxLength={16}
             />
             {errors.current_password && <p className="field-error">{errors.current_password}</p>}
           </div>
@@ -79,9 +80,9 @@ export function PasswordScreen() {
               required
               autoComplete="new-password"
               minLength={8}
-              maxLength={72}
+              maxLength={16}
             />
-            <p className="text-xs text-muted mt-1">8 to 72 characters, must differ from current.</p>
+            <p className="text-xs text-muted mt-1">8 to 16 characters, must differ from current.</p>
             {errors.new_password && <p className="field-error">{errors.new_password}</p>}
           </div>
 

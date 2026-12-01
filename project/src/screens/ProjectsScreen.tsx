@@ -8,10 +8,12 @@ import { confirm } from '../components/Confirm';
 import { InlineLoader, ErrorState, EmptyState } from '../components/Feedback';
 import { ProjectFormModal } from '../components/ProjectFormModal';
 import { Modal } from '../components/Modal';
-import { projectStatusBadgeClass, formatDate } from '../lib/format';
+import { projectStatusBadgeClass, formatDate, durationDays } from '../lib/format';
 import type { Project, ProjectStatus } from '../types';
 
-const STATUS_FILTERS: ('All' | ProjectStatus)[] = ['All', 'Planning', 'Ongoing', 'Completed'];
+const STATUS_FILTERS: ('All' | ProjectStatus)[] = ['All', 'Ongoing', 'Planning', 'Completed'];
+
+const STATUS_ORDER: Record<ProjectStatus, number> = { Ongoing: 0, Planning: 1, Completed: 2 };
 
 export function ProjectsScreen() {
   const { user } = useAuth();
@@ -38,12 +40,17 @@ export function ProjectsScreen() {
       }
       return true;
     });
+    return filtered.sort((a, b) => {
+      const byStatus = STATUS_ORDER[a.pro_status] - STATUS_ORDER[b.pro_status];
+      if (byStatus !== 0) return byStatus;
+      return a.pro_title.localeCompare(b.pro_title);
+    });
   }, [projects, statusFilter, query]);
 
   async function handleArchive(p: Project) {
     const ok = await confirm({
       title: 'Archive Project',
-      message: `Archive "${p.pro_title}"? It can be restored later from the Archived page.`,
+      message: `Archive "${p.pro_title}"? Archived projects are hidden from the workspace.`,
       confirmLabel: 'Archive',
       danger: true,
     });
@@ -150,6 +157,8 @@ export function ProjectsScreen() {
                     <span className="font-semibold text-charcoal">{pct}% Delivery</span>
                     <span className="text-muted">
                       {formatDate(p.start_date)} → {formatDate(p.end_date)}
+                      {durationDays(p.start_date, p.end_date) !== null &&
+                        ` (${durationDays(p.start_date, p.end_date)} days)`}
                     </span>
                   </div>
                   <div className="w-full bg-cream h-2.5 rounded-full overflow-hidden border border-border">
@@ -243,6 +252,8 @@ function ProjectDetailModal({
             <p className="text-xs text-muted mb-1">Timeline</p>
             <p className="font-medium text-charcoal">
               {formatDate(project.start_date)} → {formatDate(project.end_date)}
+              {durationDays(project.start_date, project.end_date) !== null &&
+                ` (${durationDays(project.start_date, project.end_date)} days)`}
             </p>
           </div>
         </div>

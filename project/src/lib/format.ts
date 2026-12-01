@@ -40,6 +40,15 @@ export function formatDate(iso: string | null | undefined): string {
   return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+export function durationDays(start: string | null | undefined, end: string | null | undefined): number | null {
+  if (!start || !end) return null;
+  const s = new Date(start + (start.length === 10 ? 'T00:00:00' : ''));
+  const e = new Date(end + (end.length === 10 ? 'T00:00:00' : ''));
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return null;
+  const days = Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1;
+  return days > 0 ? days : null;
+}
+
 export function progressPercent(completed: number, total: number): number {
   if (total <= 0) return 0;
   return Math.round((completed / total) * 100);
