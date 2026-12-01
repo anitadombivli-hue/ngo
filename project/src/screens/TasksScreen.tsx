@@ -7,6 +7,7 @@ import { useToast } from '../components/Toast';
 import { confirm } from '../components/Confirm';
 import { InlineLoader, ErrorState, EmptyState, Spinner } from '../components/Feedback';
 import { TaskFormModal } from '../components/TaskFormModal';
+import { TaskRemarks } from '../components/TaskRemarks';
 import {
   taskStatusBadgeClass,
   taskStatusDisplay,
@@ -173,11 +174,12 @@ export function TasksScreen() {
             const isCompleted = t.task_status === 'Completed';
             const isCoord = user?.role === 'Coordinator';
             const canToggle = canManage || (isCoord && t.task_assigned_to === user?.user_id);
+            const showRemarks = isCoord && t.task_assigned_to === user?.user_id;
             const busy = toggling === t.task_id;
             return (
               <div
                 key={t.task_id}
-                className={`p-4 sm:p-5 flex items-start sm:items-center justify-between gap-4 hover:bg-cream/50 transition-colors ${
+                className={`p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:bg-cream/50 transition-colors ${
                   isCompleted ? 'bg-cream/30' : ''
                 }`}
               >
@@ -207,7 +209,7 @@ export function TasksScreen() {
                     </span>
                   )}
 
-                  <div className="flex-1">
+                  <div className="flex-1 w-full">
                     <div className="flex flex-wrap items-center gap-2 mb-1">
                       <h4
                         className={`text-sm font-semibold text-charcoal ${
@@ -228,6 +230,7 @@ export function TasksScreen() {
                       <span>•</span>
                       <span>Due {formatDate(t.deadline)}</span>
                     </div>
+                    {showRemarks && <TaskRemarks task={t} />}
                   </div>
                 </div>
 

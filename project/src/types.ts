@@ -19,6 +19,7 @@ export interface Project {
   pro_title: string;
   pro_description: string;
   pro_domain: string;
+  pro_funder?: string | null;
   pro_status: ProjectStatus;
   start_date: string;
   end_date: string;
@@ -31,6 +32,7 @@ export interface ProjectInput {
   pro_title?: string;
   pro_description?: string;
   pro_domain?: string;
+  pro_funder?: string;
   pro_status?: ProjectStatus;
   start_date?: string;
   end_date?: string;
@@ -62,6 +64,15 @@ export interface TaskInput {
   task_priority?: TaskPriority;
   deadline?: string | null;
   task_status?: TaskStatus;
+}
+
+export interface TaskRemark {
+  remark_id: number;
+  task_id: number;
+  remark: string;
+  created_by?: number;
+  created_by_name?: string | null;
+  created_at: string | null;
 }
 
 export interface ApiError {

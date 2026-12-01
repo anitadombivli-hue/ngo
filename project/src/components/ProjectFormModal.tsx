@@ -20,10 +20,12 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
   const { notify } = useToast();
   const { reload } = usePortfolio();
   const isAdmin = user?.role === 'Admin';
+  const isPMEdit = editing && user?.role === 'Project_Manager';
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [domain, setDomain] = useState('');
+  const [funder, setFunder] = useState('');
   const [status, setStatus] = useState<ProjectStatus>('Planning');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -42,6 +44,7 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
       setTitle(editing.pro_title);
       setDescription(editing.pro_description);
       setDomain(editing.pro_domain);
+      setFunder(editing.pro_funder ?? '');
       setStatus(editing.pro_status);
       setStartDate(editing.start_date);
       setEndDate(editing.end_date);
@@ -51,6 +54,7 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
       setTitle('');
       setDescription('');
       setDomain('');
+      setFunder('');
       setStatus('Planning');
       setStartDate('');
       setEndDate('');
@@ -97,14 +101,17 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
     }
 
     const isEdit = !!editing;
-    const body: ProjectInput = {
-      pro_title: title.trim(),
-      pro_description: description.trim(),
-      pro_domain: domain.trim(),
-      pro_status: status,
-      start_date: startDate,
-      end_date: endDate,
-    };
+    const body: ProjectInput = isPMEdit
+      ? { pro_status: status }
+      : {
+          pro_title: title.trim(),
+          pro_description: description.trim(),
+          pro_domain: domain.trim(),
+          pro_funder: funder.trim(),
+          pro_status: status,
+          start_date: startDate,
+          end_date: endDate,
+        };
 
     if (isAdmin) {
       if (managedBy !== '') body.pro_managed_by = Number(managedBy);
@@ -134,6 +141,43 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
     }
   }
 
+  if (isPMEdit) {
+    return (
+      <Modal open={open} onClose={onClose} title="Edit Project Status" size="sm">
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <div>
+            <label className="field-label">Project</label>
+            <p className="text-sm font-medium text-charcoal">{editing.pro_title}</p>
+          </div>
+          <div>
+            <label className="field-label">Status</label>
+            <select className="field-select" value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus)}>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+          {formError && (
+            <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+              {formError}
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="btn-secondary">
+              Cancel
+            </button>
+            <button type="submit" disabled={saving} className="btn-primary">
+              {saving ? <Spinner size={16} className="border-white border-t-transparent" /> : null}
+              Save Changes
+            </button>
+          </div>
+        </form>
+      </Modal>
+    );
+  }
+
   return (
     <Modal open={open} onClose={onClose} title={editing ? 'Edit Project' : 'Create New Project'} size="lg">
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -159,6 +203,11 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
             <label className="field-label">Domain</label>
             <input className="field-input" value={domain} onChange={(e) => setDomain(e.target.value)} required />
             {errors.pro_domain && <p className="field-error">{errors.pro_domain}</p>}
+          </div>
+          <div>
+            <label className="field-label">CSR / Funding Company Name</label>
+            <input className="field-input" value={funder} onChange={(e) => setFunder(e.target.value)} />
+            {errors.pro_funder && <p className="field-error">{errors.pro_funder}</p>}
           </div>
           <div>
             <label className="field-label">Status</label>

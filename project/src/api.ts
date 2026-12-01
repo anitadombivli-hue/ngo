@@ -5,6 +5,7 @@ import type {
   Task,
   TaskInput,
   Coordinator,
+  TaskRemark,
   ApiError,
 } from './types';
 
@@ -226,6 +227,12 @@ export const api = {
     },
     remove(id: number | string): Promise<MessageResponse> {
       return request(`/api/tasks/${id}`, { method: 'DELETE' });
+    },
+    remarks(id: number | string): Promise<{ success: boolean; remarks: TaskRemark[] }> {
+      return request(`/api/tasks/${id}/remarks`);
+    },
+    addRemark(id: number | string, remark: string): Promise<{ success: boolean; remark?: TaskRemark }> {
+      return request(`/api/tasks/${id}/remarks`, { method: 'POST', body: { remark } });
     },
   },
 };
