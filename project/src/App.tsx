@@ -7,6 +7,7 @@ import { AppShell, type View } from './screens/AppShell';
 import { LoginScreen } from './screens/LoginScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { ProjectsScreen } from './screens/ProjectsScreen';
+import { ReportsScreen } from './screens/ReportsScreen';
 import { TasksScreen } from './screens/TasksScreen';
 import { PasswordScreen } from './screens/PasswordScreen';
 
@@ -22,6 +23,7 @@ function Workspace() {
       {view === 'dashboard' && <DashboardScreen onView={setView} />}
       {view === 'projects' && <ProjectsScreen />}
       {view === 'tasks' && <TasksScreen />}
+      {view === 'reports' && <ReportsScreen/>}
       {view === 'password' && <PasswordScreen />}
     </AppShell>
   );

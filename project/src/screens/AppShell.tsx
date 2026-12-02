@@ -3,6 +3,7 @@ import {
   LayoutGrid,
   FolderKanban,
   ListTodo,
+  FileBarChart2,
   KeyRound,
   LogOut,
   Menu,
@@ -17,6 +18,7 @@ export type View =
   | 'dashboard'
   | 'projects'
   | 'tasks'
+  |  'reports'
   | 'password';
 
 interface NavItem {
@@ -30,6 +32,7 @@ const NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid, roles: ['Admin', 'Project_Manager', 'Coordinator'] },
   { id: 'projects', label: 'Projects', icon: FolderKanban, roles: ['Admin', 'Project_Manager', 'Coordinator'] },
   { id: 'tasks', label: 'Tasks', icon: ListTodo, roles: ['Admin', 'Project_Manager', 'Coordinator'] },
+  { id: 'reports', label: 'Reports', icon: FileBarChart2, roles: ['Admin', 'Project_Manager'] },
   { id: 'password', label: 'Change Password', icon: KeyRound, roles: ['Admin', 'Project_Manager', 'Coordinator'] },
 ];
 
@@ -55,7 +58,7 @@ export function AppShell({ view, onView, children }: ShellProps) {
     <div className="outer-golden-frame animate-fade-in">
       <div className="inner-white-viewport">
         {/* Top Navigation Bar */}
-        <header className="w-full border-b border-border/70 bg-white sticky top-0 z-30 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4">
+        <header className="w-full print:hidden border-b border-border/70 bg-white sticky top-0 z-30 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -102,7 +105,7 @@ export function AppShell({ view, onView, children }: ShellProps) {
         {/* Body Area */}
         <div className="flex-1 flex relative">
           {/* Desktop Floating Pill Sidebar */}
-          <aside className="hidden md:flex flex-col w-56 shrink-0 border-r border-border/70 bg-cream/40 p-4">
+          <aside className="hidden md:flex print:hidden flex-col w-56 shrink-0 border-r border-border/70 bg-cream/40 p-4">
             <nav className="flex flex-col gap-1">
               {items.map((n) => {
                 const Icon = n.icon;
@@ -167,7 +170,7 @@ export function AppShell({ view, onView, children }: ShellProps) {
         </div>
 
         {/* Footer */}
-        <footer className="w-full px-6 sm:px-8 py-3 border-t border-border/60 bg-white flex items-center justify-between text-xs text-muted">
+        <footer className="w-full print:hidden px-6 sm:px-8 py-3 border-t border-border/60 bg-white flex items-center justify-between text-xs text-muted">
           <span className="text-[11px] font-semibold tracking-wider uppercase">
             {roleLabel(user.role)}
           </span>
