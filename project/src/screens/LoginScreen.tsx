@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useAuth } from '../auth';
 import { useToast } from '../components/Toast';
+import { OrgLogo } from '../components/OrgLogo';
 import { Spinner } from '../components/Feedback';
 import { ApiRequestError } from '../api';
 
@@ -43,6 +44,7 @@ export function LoginScreen() {
         <section className="w-full md:w-[60%] bg-white p-8 sm:p-12 md:p-16 flex flex-col justify-between">
           <div>
             <div className="mb-8">
+              <OrgLogo className="h-16 w-auto mb-4" />
               <span className="text-xs uppercase tracking-widest text-muted font-semibold">
                 Sevavardhini Workspace
               </span>

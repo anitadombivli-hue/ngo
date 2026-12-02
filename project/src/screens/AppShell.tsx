@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../auth';
+import { OrgLogo } from '../components/OrgLogo';
 import { roleBadgeClass, roleLabel } from '../lib/format';
 import type { Role } from '../types';
 
@@ -64,6 +65,10 @@ export function AppShell({ view, onView, children }: ShellProps) {
             >
               {mobileOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
+            <OrgLogo
+              className="h-11 w-auto shrink-0"
+              onClick={() => handleNav('dashboard')}
+            />
             <div>
               <span className="text-[10px] tracking-widest uppercase text-muted font-semibold block">
                 Sevavardhini Platform
