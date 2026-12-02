@@ -27,25 +27,25 @@ export function ProjectsScreen() {
   const [editing, setEditing] = useState<Project | null>(null);
   const [detail, setDetail] = useState<Project | null>(null);
 
-  const filtered = useMemo(() => {
-    return projects.filter((p) => {
-      if (statusFilter !== 'All' && p.pro_status !== statusFilter) return false;
-      if (query.trim()) {
-        const q = query.toLowerCase();
-        return (
-          p.pro_title.toLowerCase().includes(q) ||
-          p.pro_description.toLowerCase().includes(q) ||
-          p.pro_domain.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-    return filtered.sort((a, b) => {
-      const byStatus = STATUS_ORDER[a.pro_status] - STATUS_ORDER[b.pro_status];
-      if (byStatus !== 0) return byStatus;
-      return a.pro_title.localeCompare(b.pro_title);
-    });
-  }, [projects, statusFilter, query]);
+const filtered = useMemo(() => {
+  const list = projects.filter((p) => {
+    if (statusFilter !== 'All' && p.pro_status !== statusFilter) return false;
+    if (query.trim()) {
+      const q = query.toLowerCase();
+      return (
+        p.pro_title.toLowerCase().includes(q) ||
+        p.pro_description.toLowerCase().includes(q) ||
+        p.pro_domain.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+  return list.sort((a, b) => {
+    const byStatus = (STATUS_ORDER[a.pro_status] ?? 99) - (STATUS_ORDER[b.pro_status] ?? 99);
+    if (byStatus !== 0) return byStatus;
+    return a.pro_title.localeCompare(b.pro_title);
+  });
+}, [projects, statusFilter, query]);
 
   async function handleArchive(p: Project) {
     const ok = await confirm({
