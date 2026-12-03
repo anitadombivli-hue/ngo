@@ -136,7 +136,9 @@ const filtered = useMemo(() => {
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-3">
                     <span className={`badge ${projectStatusBadgeClass(p.pro_status)}`}>{p.pro_status}</span>
-                    <span className="text-xs text-muted text-right">{p.pro_funder || p.pro_domain}</span>
+                    <span className="text-xs text-muted text-right">
+  {p.pro_funder?.trim() ? `CRF: ${p.pro_funder}` : 'CRF: ___'}
+</span>
                   </div>
                   <h3 className="text-xl font-heading font-semibold text-charcoal mb-2">{p.pro_title}</h3>
                   <p className="text-xs text-muted leading-relaxed mb-4 line-clamp-3">{p.pro_description}</p>

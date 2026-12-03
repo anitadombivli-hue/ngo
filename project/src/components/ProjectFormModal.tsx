@@ -182,8 +182,8 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
     <Modal open={open} onClose={onClose} title={editing ? 'Edit Project' : 'Create New Project'} size="lg">
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
-          <label className="field-label">Project Title</label>
-          <input className="field-input" value={title} onChange={(e) => setTitle(e.target.value)} required />
+          <label className="field-label">Project Title: Text field</label>
+          <input className="field-input" placeholder="Project Title: Text field" value={title} onChange={(e) => setTitle(e.target.value)} required />
           {errors.pro_title && <p className="field-error">{errors.pro_title}</p>}
         </div>
 
@@ -206,7 +206,7 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
           </div>
           <div>
             <label className="field-label">CSR / Funding Company Name</label>
-            <input className="field-input" value={funder} onChange={(e) => setFunder(e.target.value)} />
+            <input className="field-input" placeholder="CRF: ___" value={funder} onChange={(e) => setFunder(e.target.value)} />
             {errors.pro_funder && <p className="field-error">{errors.pro_funder}</p>}
           </div>
           <div>

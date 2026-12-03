@@ -136,10 +136,19 @@ export function DashboardScreen({ onView }: Props) {
                       }}
                     />
                   </div>
-                  <div className="mt-2 flex items-center justify-between text-xs text-muted">
-                    <span>Lead: <strong className="text-charcoal">{p.manager_name}</strong></span>
-                    <span>Due {formatDate(p.end_date)}</span>
-                  </div>
+                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+  <div className="flex flex-wrap items-center gap-2">
+    <span>Lead: <strong className="text-charcoal">{p.manager_name}</strong></span>
+    <span>•</span>
+    <span>
+      Funder:{' '}
+      <strong className="text-charcoal">
+        {p.pro_funder?.trim() ? p.pro_funder : 'CRF: ___'}
+      </strong>
+    </span>
+  </div>
+  <span>Due {formatDate(p.end_date)}</span>
+</div>
                 </div>
               );
             })}
