@@ -16,11 +16,9 @@ function Workspace() {
   const { user, loading } = useAuth();
   const [view, setView] = useState<View>('dashboard');
 
-  useEffect(() => {
-    if (!user || (user.role === 'Coordinator' && (view === 'progress' || view === 'reports'))) {
-      setView('dashboard');
-    }
-  }, [user, view]);
+ useEffect(() => {
+    setView('dashboard');
+  }, [user?.user_id]);
 
   if (loading) return <FullPageLoader label="Restoring your session..." />;
   if (!user) return <LoginScreen />;
