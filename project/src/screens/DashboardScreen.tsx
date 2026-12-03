@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { FolderKanban, ListChecks, Clock, CircleDot } from 'lucide-react';
+import { FolderKanban, ListChecks, Clock, CircleDot, BarChart3 } from 'lucide-react';
 import { useAuth } from '../auth';
 import { usePortfolio, progressForProject } from '../usePortfolio';
 import { InlineLoader, ErrorState, EmptyState } from '../components/Feedback';
@@ -60,6 +60,15 @@ export function DashboardScreen({ onView }: Props) {
     },
   ];
 
+  const completionPct =
+    stats.totalTasks > 0 ? Math.round((stats.done / stats.totalTasks) * 100) : 0;
+
+  const taskBars = [
+    { label: 'Completed', count: stats.done, color: '#10B981' },
+    { label: 'In Progress', count: stats.inProgress, color: '#001CE8' },
+    { label: 'Pending', count: stats.pending, color: '#F9B233' },
+  ];
+
   return (
     <div className="space-y-8 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/70">
@@ -92,6 +101,71 @@ export function DashboardScreen({ onView }: Props) {
             </article>
           );
         })}
+      </section>
+
+      {/* Task Completion Bar Graph */}
+      <section className="card p-6 sm:p-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+          <div>
+            <h2 className="text-xl font-heading font-semibold text-charcoal flex items-center gap-2">
+              <BarChart3 size={20} className="text-[#001CE8]" />
+              <span>Task Completion Breakdown</span>
+            </h2>
+            <p className="text-sm text-muted mt-0.5">
+              Distribution of tasks across workflow stages.
+            </p>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-2xl font-sans font-bold text-[#001CE8] tabular-nums">
+              {completionPct}%
+            </span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted">
+              Overall Completion
+            </span>
+          </div>
+        </div>
+
+        {stats.totalTasks === 0 ? (
+          <EmptyState
+            title="No tasks yet"
+            subtitle="Task completion bars will appear once tasks are assigned."
+            icon={<ListChecks size={24} />}
+          />
+        ) : (
+          <div className="space-y-4">
+            {taskBars.map((bar) => {
+              const pct = Math.round((bar.count / stats.totalTasks) * 100);
+              return (
+                <div key={bar.label} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: bar.color }}
+                      />
+                      <span className="font-medium text-charcoal">{bar.label}</span>
+                    </div>
+                    <span className="font-sans font-semibold text-charcoal tabular-nums">
+                      {bar.count}{' '}
+                      <span className="text-xs text-muted font-normal">
+                        ({pct}% of {stats.totalTasks})
+                      </span>
+                    </span>
+                  </div>
+                  <div className="w-full h-3 rounded-full bg-cream overflow-hidden border border-border/60">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: bar.color,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Project Pulse */}
@@ -136,19 +210,19 @@ export function DashboardScreen({ onView }: Props) {
                       }}
                     />
                   </div>
-                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-  <div className="flex flex-wrap items-center gap-2">
-    <span>Lead: <strong className="text-charcoal">{p.manager_name}</strong></span>
-    <span>•</span>
-    <span>
-      Funder:{' '}
-      <strong className="text-charcoal">
-        {p.pro_funder?.trim() ? p.pro_funder : 'CSR: ___'}
-      </strong>
-    </span>
-  </div>
-  <span>Due {formatDate(p.end_date)}</span>
-</div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>Lead: <strong className="text-charcoal">{p.manager_name}</strong></span>
+                      <span>•</span>
+                      <span>
+                        Funder:{' '}
+                        <strong className="text-charcoal">
+                          {p.pro_funder?.trim() ? p.pro_funder : 'CSR: ___'}
+                        </strong>
+                      </span>
+                    </div>
+                    <span>Due {formatDate(p.end_date)}</span>
+                  </div>
                 </div>
               );
             })}

@@ -98,35 +98,35 @@ function CompactTaskPieChart({
   ];
 
   const total = segments.reduce((sum, s) => sum + s.value, 0);
-  const radius = 42;
+  const radius = 50;
   const circumference = 2 * Math.PI * radius;
   let cumulative = 0;
 
   return (
-    <div className="rounded-2xl border border-border/70 bg-white p-4">
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-sans font-semibold text-charcoal flex items-center gap-1.5">
-          <PieChartIcon size={15} className="text-saffron" />
+    <div className="rounded-2xl border border-border/70 bg-white p-5 sm:p-6">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-base font-sans font-semibold text-charcoal flex items-center gap-2">
+          <PieChartIcon size={17} className="text-saffron" />
           <span>Task Breakdown</span>
         </h2>
-        <span className="text-[11px] font-sans font-semibold text-muted tabular-nums">
+        <span className="text-xs font-sans font-semibold text-muted tabular-nums">
           {total} total
         </span>
       </div>
 
       {total === 0 ? (
-        <div className="py-6 text-center text-xs text-muted">No tasks recorded yet.</div>
+        <div className="py-8 text-center text-xs text-muted">No tasks recorded yet.</div>
       ) : (
-        <div className="flex items-center gap-4">
-          <div className="relative w-28 h-28 shrink-0">
-            <svg viewBox="0 0 110 110" className="w-full h-full -rotate-90">
+        <div className="flex items-center gap-5">
+          <div className="relative w-36 h-36 shrink-0">
+            <svg viewBox="0 0 130 130" className="w-full h-full -rotate-90">
               <circle
-                cx="55"
-                cy="55"
+                cx="65"
+                cy="65"
                 r={radius}
                 fill="transparent"
                 stroke="#F3F4F6"
-                strokeWidth="16"
+                strokeWidth="18"
               />
               {segments.map((seg) => {
                 if (seg.value <= 0) return null;
@@ -136,12 +136,12 @@ function CompactTaskPieChart({
                 return (
                   <circle
                     key={seg.label}
-                    cx="55"
-                    cy="55"
+                    cx="65"
+                    cy="65"
                     r={radius}
                     fill="transparent"
                     stroke={seg.color}
-                    strokeWidth="16"
+                    strokeWidth="18"
                     strokeDasharray={`${dash} ${circumference}`}
                     strokeDashoffset={offset}
                   />
@@ -149,28 +149,28 @@ function CompactTaskPieChart({
               })}
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-base font-sans font-bold text-charcoal tabular-nums">
+              <span className="text-xl font-sans font-bold text-charcoal tabular-nums">
                 {total}
               </span>
-              <span className="text-[9px] uppercase tracking-wider text-muted">Tasks</span>
+              <span className="text-[10px] uppercase tracking-wider text-muted">Tasks</span>
             </div>
           </div>
 
-          <div className="flex-1 space-y-1.5">
+          <div className="flex-1 space-y-2.5">
             {segments.map((seg) => {
               const pct = total > 0 ? Math.round((seg.value / total) * 100) : 0;
               return (
-                <div key={seg.label} className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-1.5 min-w-0">
+                <div key={seg.label} className="flex items-center justify-between text-xs sm:text-sm">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className="w-2 h-2 rounded-full shrink-0"
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: seg.color }}
                     />
                     <span className="text-charcoal truncate">{seg.label}</span>
                   </div>
                   <span className="font-sans font-semibold text-charcoal tabular-nums shrink-0">
                     {seg.value}{' '}
-                    <span className="text-[11px] text-muted font-normal">({pct}%)</span>
+                    <span className="text-xs text-muted font-normal">({pct}%)</span>
                   </span>
                 </div>
               );
@@ -547,7 +547,7 @@ export function ProgressScreen() {
                       <strong className="text-charcoal">
                         {formatDate(detail.start_date)} – {formatDate(detail.end_date)}
                       </strong>{' '}
-                      • Status: <strong className="text-charcoal">{detail.pro_status}</strong>
+                      - Status: <strong className="text-charcoal">{detail.pro_status}</strong>
                     </div>
                     <div className="text-sm font-sans font-bold text-charcoal tabular-nums">
                       Completion: <span className="text-saffron">{detail.completion_percentage}%</span>

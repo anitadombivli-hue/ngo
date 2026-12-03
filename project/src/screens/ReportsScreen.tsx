@@ -10,6 +10,7 @@ import {
   Building2,
   CalendarRange,
   AlertCircle,
+  BarChart2,
 } from 'lucide-react';
 import { useAuth } from '../auth';
 import { OrgLogo } from '../components/OrgLogo';
@@ -142,12 +143,305 @@ function humanizeKey(key: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function ReportGraphPanel({
+  slug,
+  label,
+  rows,
+}: {
+  slug: ReportSlug;
+  label: string;
+  rows: Record<string, unknown>[];
+}) {
+  if (rows.length === 0) {
+    return (
+      <div className="rounded-2xl border border-border/70 bg-white p-6 text-center text-sm text-muted">
+        No records available to generate a graph for {label}.
+      </div>
+    );
+  }
+
+  // 1 & 3: Project Summary & Completed Projects -> Completion % per project
+  if (slug === 'project-summary' || slug === 'completed-projects') {
+    return (
+      <div className="rounded-2xl border border-border/70 bg-white p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-heading font-semibold text-charcoal flex items-center gap-2">
+              <BarChart2 size={18} className="text-[#001CE8]" />
+              <span>{label} — Completion Chart</span>
+            </h3>
+            <p className="text-xs text-muted">Task completion percentage across listed projects.</p>
+          </div>
+          <span className="text-xs font-sans font-semibold text-muted tabular-nums">
+            {rows.length} projects
+          </span>
+        </div>
+
+        <div className="space-y-3">
+          {rows.map((r, idx) => {
+            const pct = Math.min(100, Math.max(0, Number(r.completion_percentage ?? 0)));
+            const done = Number(r.completed_tasks ?? 0);
+            const total = Number(r.total_tasks ?? 0);
+            return (
+              <div key={String(r.pro_id ?? idx)} className="space-y-1">
+                <div className="flex items-center justify-between text-xs sm:text-sm gap-2">
+                  <span className="font-medium text-charcoal truncate">
+                    {String(r.pro_title ?? '—')}
+                  </span>
+                  <span className="font-sans font-semibold text-charcoal tabular-nums shrink-0">
+                    {pct}%{' '}
+                    <span className="text-xs text-muted font-normal">
+                      ({done}/{total} tasks)
+                    </span>
+                  </span>
+                </div>
+                <div className="w-full h-3 rounded-full bg-cream overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      pct === 100 ? 'bg-emerald-500' : 'bg-[#001CE8]'
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // 2: Task Status Report -> Distribution by task_status
+  if (slug === 'task-status') {
+    const groups = [
+      { key: 'Completed', label: 'Completed', color: '#10B981' },
+      { key: 'In_Progress', label: 'In Progress', color: '#001CE8' },
+      { key: 'Pending', label: 'Pending', color: '#F9B233' },
+    ];
+    const total = rows.length;
+    return (
+      <div className="rounded-2xl border border-border/70 bg-white p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-heading font-semibold text-charcoal flex items-center gap-2">
+              <BarChart2 size={18} className="text-[#001CE8]" />
+              <span>Task Status Distribution</span>
+            </h3>
+            <p className="text-xs text-muted">Breakdown of filtered tasks by current status.</p>
+          </div>
+          <span className="text-xs font-sans font-semibold text-muted tabular-nums">
+            {total} tasks
+          </span>
+        </div>
+
+        <div className="space-y-3">
+          {groups.map((g) => {
+            const count = rows.filter((r) => String(r.task_status) === g.key).length;
+            const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+            return (
+              <div key={g.key} className="space-y-1">
+                <div className="flex items-center justify-between text-xs sm:text-sm">
+                  <span className="font-medium text-charcoal">{g.label}</span>
+                  <span className="font-sans font-semibold text-charcoal tabular-nums">
+                    {count} <span className="text-xs text-muted font-normal">({pct}%)</span>
+                  </span>
+                </div>
+                <div className="w-full h-3 rounded-full bg-cream overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{ width: `${pct}%`, backgroundColor: g.color }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // 4: Priority Report -> Distribution by task_priority
+  if (slug === 'priority') {
+    const groups = [
+      { key: 'High', label: 'High Priority', color: '#EF4444' },
+      { key: 'Medium', label: 'Medium Priority', color: '#F97316' },
+      { key: 'Low', label: 'Low Priority', color: '#001CE8' },
+    ];
+    const total = rows.length;
+    return (
+      <div className="rounded-2xl border border-border/70 bg-white p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-heading font-semibold text-charcoal flex items-center gap-2">
+              <BarChart2 size={18} className="text-[#001CE8]" />
+              <span>Tasks by Priority Level</span>
+            </h3>
+            <p className="text-xs text-muted">Count and share of tasks across priority tiers.</p>
+          </div>
+          <span className="text-xs font-sans font-semibold text-muted tabular-nums">
+            {total} tasks
+          </span>
+        </div>
+
+        <div className="space-y-3">
+          {groups.map((g) => {
+            const count = rows.filter((r) => String(r.task_priority) === g.key).length;
+            const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+            return (
+              <div key={g.key} className="space-y-1">
+                <div className="flex items-center justify-between text-xs sm:text-sm">
+                  <span className="font-medium text-charcoal">{g.label}</span>
+                  <span className="font-sans font-semibold text-charcoal tabular-nums">
+                    {count} <span className="text-xs text-muted font-normal">({pct}%)</span>
+                  </span>
+                </div>
+                <div className="w-full h-3 rounded-full bg-cream overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{ width: `${pct}%`, backgroundColor: g.color }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // 5 & 6: Projects by Domain & Funder Report
+  if (slug === 'by-domain' || slug === 'funders') {
+    return (
+      <div className="rounded-2xl border border-border/70 bg-white p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-heading font-semibold text-charcoal flex items-center gap-2">
+              <BarChart2 size={18} className="text-[#001CE8]" />
+              <span>
+                {slug === 'by-domain' ? 'Completion by Domain' : 'Completion by CSR Partner'}
+              </span>
+            </h3>
+            <p className="text-xs text-muted">Delivery rate and project volume per category.</p>
+          </div>
+          <span className="text-xs font-sans font-semibold text-muted tabular-nums">
+            {rows.length} groups
+          </span>
+        </div>
+
+        <div className="space-y-3">
+          {rows.map((r, idx) => {
+            const pct = Math.min(100, Math.max(0, Number(r.completion_percentage ?? 0)));
+            const projCount = Number(r.total_projects ?? 0);
+            return (
+              <div key={String(r.group_name ?? idx)} className="space-y-1">
+                <div className="flex items-center justify-between text-xs sm:text-sm gap-2">
+                  <span className="font-medium text-charcoal truncate">
+                    {String(r.group_name || 'Not specified')}
+                  </span>
+                  <span className="font-sans font-semibold text-charcoal tabular-nums shrink-0">
+                    {pct}%{' '}
+                    <span className="text-xs text-muted font-normal">
+                      ({projCount} {projCount === 1 ? 'project' : 'projects'})
+                    </span>
+                  </span>
+                </div>
+                <div className="w-full h-3 rounded-full bg-cream overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#001CE8] transition-all duration-500"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // 7: Monthly Activity Report -> Grouped bars per month
+  const maxVal = Math.max(
+    1,
+    ...rows.flatMap((r) => [
+      Number(r.projects_started ?? 0),
+      Number(r.tasks_created ?? 0),
+      Number(r.tasks_completed ?? 0),
+    ]),
+  );
+
+  return (
+    <div className="rounded-2xl border border-border/70 bg-white p-5 sm:p-6 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-base font-heading font-semibold text-charcoal flex items-center gap-2">
+            <BarChart2 size={18} className="text-[#001CE8]" />
+            <span>Monthly Activity Trend</span>
+          </h3>
+          <p className="text-xs text-muted">
+            Comparison of projects started, tasks created, and tasks completed per month.
+          </p>
+        </div>
+        <div className="flex items-center gap-3 text-xs">
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#001CE8]" /> Projects
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-saffron" /> Created
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Completed
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        {rows.map((r, idx) => {
+          const started = Number(r.projects_started ?? 0);
+          const created = Number(r.tasks_created ?? 0);
+          const completed = Number(r.tasks_completed ?? 0);
+          return (
+            <div key={String(r.month ?? idx)} className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs sm:text-sm">
+                <span className="font-semibold text-charcoal">{String(r.month ?? '—')}</span>
+                <span className="font-sans text-xs text-muted tabular-nums">
+                  {started} started • {created} created • {completed} completed
+                </span>
+              </div>
+              <div className="space-y-1">
+                <div className="w-full h-2 rounded-full bg-cream overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#001CE8]"
+                    style={{ width: `${(started / maxVal) * 100}%` }}
+                  />
+                </div>
+                <div className="w-full h-2 rounded-full bg-cream overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-saffron"
+                    style={{ width: `${(created / maxVal) * 100}%` }}
+                  />
+                </div>
+                <div className="w-full h-2 rounded-full bg-cream overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-emerald-500"
+                    style={{ width: `${(completed / maxVal) * 100}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function ReportsScreen() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'Admin';
 
   const visibleReports = REPORTS.filter((r) => !r.adminOnly || isAdmin);
   const [activeSlug, setActiveSlug] = useState<ReportSlug>('project-summary');
+  const [showGraph, setShowGraph] = useState(false);
 
   // Filter states
   const [projects, setProjects] = useState<Project[]>([]);
@@ -341,6 +635,19 @@ export function ReportsScreen() {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            disabled={loading || Boolean(error)}
+            onClick={() => setShowGraph((prev) => !prev)}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+              showGraph
+                ? 'bg-[#001CE8] text-white shadow-sm'
+                : 'border border-[#001CE8]/30 bg-white hover:bg-[#001CE8]/5 text-[#001CE8]'
+            }`}
+          >
+            <BarChart2 size={16} />
+            <span>{showGraph ? 'Hide Graph' : 'Generate Graph'}</span>
+          </button>
+          <button
+            type="button"
             disabled={exporting || Boolean(error)}
             onClick={handleExportCsv}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border bg-white hover:bg-cream disabled:opacity-50 text-charcoal text-sm font-medium transition-colors cursor-pointer"
@@ -521,6 +828,15 @@ export function ReportsScreen() {
         </div>
       )}
 
+      {/* Generated Graph Panel (toggled via "Generate Graph" button, also visible when printing PDF) */}
+      {showGraph && !loading && !error && (
+        <ReportGraphPanel
+          slug={activeConfig.slug}
+          label={activeConfig.label}
+          rows={rows}
+        />
+      )}
+
       {/* Report Data Table */}
       <div className="rounded-2xl border border-border/70 bg-white overflow-hidden">
         <div className="px-5 py-3.5 border-b border-border/70 bg-cream/40 flex flex-wrap items-center justify-between gap-2">
@@ -531,7 +847,7 @@ export function ReportsScreen() {
             {loading ? 'Loading...' : `${data?.count ?? rows.length} records`}
             {data?.generated_at && (
               <span className="ml-2">
-                • Generated {new Date(data.generated_at).toLocaleTimeString('en-IN', { timeStyle: 'short' })}
+                - Generated {new Date(data.generated_at).toLocaleTimeString('en-IN', { timeStyle: 'short' })}
               </span>
             )}
           </div>
@@ -781,7 +1097,7 @@ export function ReportsScreen() {
         <p>* Archived projects are excluded from all reports.</p>
         {activeConfig.slug === 'monthly-activity' && (
           <p>
-            * Note: &ldquo;Tasks completed&rdquo; in the Monthly Activity report reflects the month
+            - Note: &ldquo;Tasks completed&rdquo; in the Monthly Activity report reflects the month
             a completed task was last updated.
           </p>
         )}
