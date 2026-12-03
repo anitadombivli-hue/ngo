@@ -107,64 +107,66 @@ export function AppShell({ view, onView, children }: ShellProps) {
 
         {/* Body Area */}
         <div className="flex-1 flex relative">
-          {/* Desktop Floating Pill Sidebar */}
-          <aside className="hidden md:flex print:hidden flex-col w-56 shrink-0 border-r border-border/70 bg-cream/40 p-4">
-            <nav className="flex flex-col gap-1">
-              {items.map((n) => {
-                const Icon = n.icon;
-                const active = view === n.id;
-                return (
-                  <button
-                    key={n.id}
-                    type="button"
-                    onClick={() => handleNav(n.id)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
-                      active
-                        ? 'bg-saffron text-white shadow-sm'
-                        : 'text-muted hover:text-charcoal hover:bg-white'
-                    }`}
-                  >
-                    <Icon size={18} />
-                    <span>{n.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          </aside>
+         {/* Desktop Floating Pill Sidebar */}
+        <aside className="hidden md:flex print:hidden flex-col w-56 shrink-0 border-r border-white/15 bg-[#001CE8] text-white p-4">
+          <nav className="flex flex-col gap-1.5">
+            {items.map((n) => {
+              const Icon = n.icon;
+              const active = view === n.id;
+              return (
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => handleNav(n.id)}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                    active
+                      ? 'bg-white text-[#001CE8] font-semibold shadow-sm'
+                      : 'text-white/80 hover:text-white hover:bg-white/15'
+                  }`}
+                >
+                  <Icon size={18} />
+                  <span>{n.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
 
           {/* Mobile drawer */}
           {mobileOpen && (
             <div className="md:hidden fixed inset-0 z-40 bg-charcoal/50" onClick={() => setMobileOpen(false)}>
-              <div
-                className="absolute left-0 top-0 bottom-0 w-64 bg-white border-r border-border p-4 animate-slide-up"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-sm font-heading font-semibold text-charcoal">Navigation</span>
-                  <button type="button" onClick={() => setMobileOpen(false)} className="text-muted">
-                    <X size={18} />
-                  </button>
-                </div>
-                <nav className="flex flex-col gap-1">
-                  {items.map((n) => {
-                    const Icon = n.icon;
-                    const active = view === n.id;
-                    return (
-                      <button
-                        key={n.id}
-                        type="button"
-                        onClick={() => handleNav(n.id)}
-                        className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
-                          active ? 'bg-saffron text-white' : 'text-muted hover:bg-cream'
-                        }`}
-                      >
-                        <Icon size={18} />
-                        <span>{n.label}</span>
-                      </button>
-                    );
-                  })}
-                </nav>
+             <div
+              className="absolute left-0 top-0 bottom-0 w-64 bg-[#001CE8] text-white border-r border-white/15 p-4 animate-slide-up"
+              onClick={(c) => c.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-sm font-heading font-semibold text-white">Navigation</span>
+                <button type="button" onClick={() => setMobileOpen(false)} className="text-white/80 hover:text-white">
+                  <X size={18} />
+                </button>
               </div>
+              <nav className="flex flex-col gap-1.5">
+                {items.map((n) => {
+                  const Icon = n.icon;
+                  const active = view === n.id;
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => handleNav(n.id)}
+                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                        active
+                          ? 'bg-white text-[#001CE8] font-semibold shadow-sm'
+                          : 'text-white/80 hover:text-white hover:bg-white/15'
+                      }`}
+                    >
+                      <Icon size={18} />
+                      <span>{n.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
             </div>
           )}
 
