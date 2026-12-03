@@ -143,14 +143,23 @@ function humanizeKey(key: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+interface VerticalBarGroup {
+  label: string;
+  primaryValue: number;
+  secondaryValue: number;
+  tertiaryValue?: number;
+}
+
 function ReportGraphPanel({
   slug,
   label,
   rows,
+  generatedAt,
 }: {
   slug: ReportSlug;
   label: string;
   rows: Record<string, unknown>[];
+  generatedAt?: string;
 }) {
   if (rows.length === 0) {
     return (
@@ -160,276 +169,216 @@ function ReportGraphPanel({
     );
   }
 
-  // 1 & 3: Project Summary & Completed Projects -> Completion % per project
+  let primaryLabel = 'Total';
+  let secondaryLabel = 'Completed';
+  let tertiaryLabel = '';
+  let groups: VerticalBarGroup[] = [];
+
   if (slug === 'project-summary' || slug === 'completed-projects') {
-    return (
-      <div className="rounded-2xl border border-border/70 bg-white p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-heading font-semibold text-charcoal flex items-center gap-2">
-              <BarChart2 size={18} className="text-[#001CE8]" />
-              <span>{label} — Completion Chart</span>
-            </h3>
-            <p className="text-xs text-muted">Task completion percentage across listed projects.</p>
-          </div>
-          <span className="text-xs font-sans font-semibold text-muted tabular-nums">
-            {rows.length} projects
-          </span>
-        </div>
-
-        <div className="space-y-3">
-          {rows.map((r, idx) => {
-            const pct = Math.min(100, Math.max(0, Number(r.completion_percentage ?? 0)));
-            const done = Number(r.completed_tasks ?? 0);
-            const total = Number(r.total_tasks ?? 0);
-            return (
-              <div key={String(r.pro_id ?? idx)} className="space-y-1">
-                <div className="flex items-center justify-between text-xs sm:text-sm gap-2">
-                  <span className="font-medium text-charcoal truncate">
-                    {String(r.pro_title ?? '—')}
-                  </span>
-                  <span className="font-sans font-semibold text-charcoal tabular-nums shrink-0">
-                    {pct}%{' '}
-                    <span className="text-xs text-muted font-normal">
-                      ({done}/{total} tasks)
-                    </span>
-                  </span>
-                </div>
-                <div className="w-full h-3 rounded-full bg-cream overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      pct === 100 ? 'bg-emerald-500' : 'bg-[#001CE8]'
-                    }`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  // 2: Task Status Report -> Distribution by task_status
-  if (slug === 'task-status') {
-    const groups = [
-      { key: 'Completed', label: 'Completed', color: '#10B981' },
-      { key: 'In_Progress', label: 'In Progress', color: '#001CE8' },
-      { key: 'Pending', label: 'Pending', color: '#F9B233' },
-    ];
+    primaryLabel = 'Total Tasks';
+    secondaryLabel = 'Completed';
+    groups = rows.map((r) => ({
+      label: String(r.pro_title ?? '—'),
+      primaryValue: Number(r.total_tasks ?? 0),
+      secondaryValue: Number(r.completed_tasks ?? 0),
+    }));
+  } else if (slug === 'task-status') {
+    primaryLabel = 'Total Tasks';
+    secondaryLabel = 'In Status';
     const total = rows.length;
-    return (
-      <div className="rounded-2xl border border-border/70 bg-white p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-heading font-semibold text-charcoal flex items-center gap-2">
-              <BarChart2 size={18} className="text-[#001CE8]" />
-              <span>Task Status Distribution</span>
-            </h3>
-            <p className="text-xs text-muted">Breakdown of filtered tasks by current status.</p>
-          </div>
-          <span className="text-xs font-sans font-semibold text-muted tabular-nums">
-            {total} tasks
-          </span>
-        </div>
-
-        <div className="space-y-3">
-          {groups.map((g) => {
-            const count = rows.filter((r) => String(r.task_status) === g.key).length;
-            const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-            return (
-              <div key={g.key} className="space-y-1">
-                <div className="flex items-center justify-between text-xs sm:text-sm">
-                  <span className="font-medium text-charcoal">{g.label}</span>
-                  <span className="font-sans font-semibold text-charcoal tabular-nums">
-                    {count} <span className="text-xs text-muted font-normal">({pct}%)</span>
-                  </span>
-                </div>
-                <div className="w-full h-3 rounded-full bg-cream overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-500"
-                    style={{ width: `${pct}%`, backgroundColor: g.color }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  // 4: Priority Report -> Distribution by task_priority
-  if (slug === 'priority') {
-    const groups = [
-      { key: 'High', label: 'High Priority', color: '#EF4444' },
-      { key: 'Medium', label: 'Medium Priority', color: '#F97316' },
-      { key: 'Low', label: 'Low Priority', color: '#001CE8' },
+    groups = [
+      {
+        label: 'Completed',
+        primaryValue: total,
+        secondaryValue: rows.filter((r) => String(r.task_status) === 'Completed').length,
+      },
+      {
+        label: 'In Progress',
+        primaryValue: total,
+        secondaryValue: rows.filter((r) => String(r.task_status) === 'In_Progress').length,
+      },
+      {
+        label: 'Pending',
+        primaryValue: total,
+        secondaryValue: rows.filter((r) => String(r.task_status) === 'Pending').length,
+      },
     ];
-    const total = rows.length;
-    return (
-      <div className="rounded-2xl border border-border/70 bg-white p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-heading font-semibold text-charcoal flex items-center gap-2">
-              <BarChart2 size={18} className="text-[#001CE8]" />
-              <span>Tasks by Priority Level</span>
-            </h3>
-            <p className="text-xs text-muted">Count and share of tasks across priority tiers.</p>
-          </div>
-          <span className="text-xs font-sans font-semibold text-muted tabular-nums">
-            {total} tasks
-          </span>
-        </div>
-
-        <div className="space-y-3">
-          {groups.map((g) => {
-            const count = rows.filter((r) => String(r.task_priority) === g.key).length;
-            const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-            return (
-              <div key={g.key} className="space-y-1">
-                <div className="flex items-center justify-between text-xs sm:text-sm">
-                  <span className="font-medium text-charcoal">{g.label}</span>
-                  <span className="font-sans font-semibold text-charcoal tabular-nums">
-                    {count} <span className="text-xs text-muted font-normal">({pct}%)</span>
-                  </span>
-                </div>
-                <div className="w-full h-3 rounded-full bg-cream overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-500"
-                    style={{ width: `${pct}%`, backgroundColor: g.color }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
+  } else if (slug === 'priority') {
+    primaryLabel = 'Total Tasks';
+    secondaryLabel = 'Completed';
+    groups = ['High', 'Medium', 'Low'].map((prio) => {
+      const matching = rows.filter((r) => String(r.task_priority) === prio);
+      return {
+        label: `${prio} Priority`,
+        primaryValue: matching.length,
+        secondaryValue: matching.filter((r) => String(r.task_status) === 'Completed').length,
+      };
+    });
+  } else if (slug === 'by-domain' || slug === 'funders') {
+    primaryLabel = 'Total Tasks';
+    secondaryLabel = 'Completed';
+    groups = rows.map((r) => ({
+      label: String(r.group_name || 'Not specified'),
+      primaryValue: Number(r.total_tasks ?? 0),
+      secondaryValue: Number(r.completed_tasks ?? 0),
+    }));
+  } else {
+    // monthly-activity
+    primaryLabel = 'Tasks Created';
+    secondaryLabel = 'Tasks Completed';
+    tertiaryLabel = 'Projects Started';
+    groups = rows.map((r) => ({
+      label: String(r.month ?? '—'),
+      primaryValue: Number(r.tasks_created ?? 0),
+      secondaryValue: Number(r.tasks_completed ?? 0),
+      tertiaryValue: Number(r.projects_started ?? 0),
+    }));
   }
 
-  // 5 & 6: Projects by Domain & Funder Report
-  if (slug === 'by-domain' || slug === 'funders') {
-    return (
-      <div className="rounded-2xl border border-border/70 bg-white p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-heading font-semibold text-charcoal flex items-center gap-2">
-              <BarChart2 size={18} className="text-[#001CE8]" />
-              <span>
-                {slug === 'by-domain' ? 'Completion by Domain' : 'Completion by CSR Partner'}
-              </span>
-            </h3>
-            <p className="text-xs text-muted">Delivery rate and project volume per category.</p>
-          </div>
-          <span className="text-xs font-sans font-semibold text-muted tabular-nums">
-            {rows.length} groups
-          </span>
-        </div>
-
-        <div className="space-y-3">
-          {rows.map((r, idx) => {
-            const pct = Math.min(100, Math.max(0, Number(r.completion_percentage ?? 0)));
-            const projCount = Number(r.total_projects ?? 0);
-            return (
-              <div key={String(r.group_name ?? idx)} className="space-y-1">
-                <div className="flex items-center justify-between text-xs sm:text-sm gap-2">
-                  <span className="font-medium text-charcoal truncate">
-                    {String(r.group_name || 'Not specified')}
-                  </span>
-                  <span className="font-sans font-semibold text-charcoal tabular-nums shrink-0">
-                    {pct}%{' '}
-                    <span className="text-xs text-muted font-normal">
-                      ({projCount} {projCount === 1 ? 'project' : 'projects'})
-                    </span>
-                  </span>
-                </div>
-                <div className="w-full h-3 rounded-full bg-cream overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#001CE8] transition-all duration-500"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  // 7: Monthly Activity Report -> Grouped bars per month
-  const maxVal = Math.max(
-    1,
-    ...rows.flatMap((r) => [
-      Number(r.projects_started ?? 0),
-      Number(r.tasks_created ?? 0),
-      Number(r.tasks_completed ?? 0),
-    ]),
+  // Compute clean Y-axis ticks (4 intervals from 0 to niceMax)
+  const rawMax = Math.max(
+    4,
+    ...groups.flatMap((g) => [g.primaryValue, g.secondaryValue, g.tertiaryValue ?? 0]),
   );
+  const step = Math.max(1, Math.ceil(rawMax / 4));
+  const niceMax = step * 4;
+  const yTicks = [niceMax, step * 3, step * 2, step, 0];
 
   return (
-    <div className="rounded-2xl border border-border/70 bg-white p-5 sm:p-6 space-y-4">
+    <div className="rounded-2xl border border-border/70 bg-white p-5 sm:p-7 space-y-5">
+      {/* Chart Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-heading font-semibold text-charcoal flex items-center gap-2">
-            <BarChart2 size={18} className="text-[#001CE8]" />
-            <span>Monthly Activity Trend</span>
+          <h3 className="text-lg font-heading font-semibold text-charcoal flex items-center gap-2">
+            <BarChart2 size={19} className="text-[#001CE8]" />
+            <span>{label}</span>
           </h3>
-          <p className="text-xs text-muted">
-            Comparison of projects started, tasks created, and tasks completed per month.
+          <p className="text-xs text-muted mt-0.5">
+            {groups.length} {groups.length === 1 ? 'entry' : 'entries'}
+            {generatedAt ? ` • Generated ${formatDate(generatedAt)}` : ''}
           </p>
-        </div>
-        <div className="flex items-center gap-3 text-xs">
-          <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#001CE8]" /> Projects
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-saffron" /> Created
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Completed
-          </span>
         </div>
       </div>
 
-      <div className="space-y-4">
-        {rows.map((r, idx) => {
-          const started = Number(r.projects_started ?? 0);
-          const created = Number(r.tasks_created ?? 0);
-          const completed = Number(r.tasks_completed ?? 0);
-          return (
-            <div key={String(r.month ?? idx)} className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="font-semibold text-charcoal">{String(r.month ?? '—')}</span>
-                <span className="font-sans text-xs text-muted tabular-nums">
-                  {started} started • {created} created • {completed} completed
-                </span>
-              </div>
-              <div className="space-y-1">
-                <div className="w-full h-2 rounded-full bg-cream overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#001CE8]"
-                    style={{ width: `${(started / maxVal) * 100}%` }}
-                  />
-                </div>
-                <div className="w-full h-2 rounded-full bg-cream overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-saffron"
-                    style={{ width: `${(created / maxVal) * 100}%` }}
-                  />
-                </div>
-                <div className="w-full h-2 rounded-full bg-cream overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-emerald-500"
-                    style={{ width: `${(completed / maxVal) * 100}%` }}
-                  />
-                </div>
-              </div>
+      {/* Vertical Grouped Bar Chart Area */}
+      <div className="overflow-x-auto pb-2">
+        <div className="min-w-[540px]">
+          <div className="flex items-stretch gap-3 h-64">
+            {/* Y-Axis Labels */}
+            <div className="flex flex-col justify-between text-right pr-2 py-0.5 text-xs font-sans text-muted tabular-nums select-none shrink-0 w-10">
+              {yTicks.map((tick) => (
+                <span key={tick}>{tick}</span>
+              ))}
             </div>
-          );
-        })}
+
+            {/* Plot Grid + Vertical Columns */}
+            <div className="relative flex-1 flex items-end justify-around gap-4 border-b border-border/80 px-2">
+              {/* Horizontal Grid Lines */}
+              <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                {yTicks.map((tick) => (
+                  <div
+                    key={tick}
+                    className={`w-full border-t ${
+                      tick === 0 ? 'border-transparent' : 'border-border/40 border-dashed'
+                    }`}
+                  />
+                ))}
+              </div>
+
+              {/* Column Pairs */}
+              {groups.map((g, idx) => {
+                const h1 = Math.round((g.primaryValue / niceMax) * 100);
+                const h2 = Math.round((g.secondaryValue / niceMax) * 100);
+                const h3 =
+                  g.tertiaryValue !== undefined
+                    ? Math.round((g.tertiaryValue / niceMax) * 100)
+                    : null;
+
+                return (
+                  <div
+                    key={`${g.label}-${idx}`}
+                    className="relative z-10 flex-1 max-w-[110px] h-full flex items-end justify-center gap-1.5 group"
+                  >
+                    {/* Light Grey Column (Target / Total) */}
+                    <div
+                      title={`${g.label} — ${primaryLabel}: ${g.primaryValue}`}
+                      className="w-7 sm:w-9 rounded-t-md bg-slate-200/90 hover:bg-slate-300 transition-all duration-500 flex items-start justify-center"
+                      style={{ height: `${Math.max(h1, g.primaryValue > 0 ? 4 : 0)}%` }}
+                    >
+                      {g.primaryValue > 0 && (
+                        <span className="text-[10px] font-sans font-semibold text-charcoal/80 -mt-4 tabular-nums">
+                          {g.primaryValue}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Vibrant Blue Column (Achieved / Completed) */}
+                    <div
+                      title={`${g.label} — ${secondaryLabel}: ${g.secondaryValue}`}
+                      className="w-7 sm:w-9 rounded-t-md bg-[#001CE8] hover:opacity-90 transition-all duration-500 flex items-start justify-center"
+                      style={{ height: `${Math.max(h2, g.secondaryValue > 0 ? 4 : 0)}%` }}
+                    >
+                      {g.secondaryValue > 0 && (
+                        <span className="text-[10px] font-sans font-semibold text-[#001CE8] -mt-4 tabular-nums">
+                          {g.secondaryValue}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Optional 3rd Column (Projects Started for Monthly Activity) */}
+                    {h3 !== null && (
+                      <div
+                        title={`${g.label} — ${tertiaryLabel}: ${g.tertiaryValue}`}
+                        className="w-6 sm:w-7 rounded-t-md bg-saffron hover:opacity-90 transition-all duration-500 flex items-start justify-center"
+                        style={{ height: `${Math.max(h3, (g.tertiaryValue ?? 0) > 0 ? 4 : 0)}%` }}
+                      >
+                        {(g.tertiaryValue ?? 0) > 0 && (
+                          <span className="text-[10px] font-sans font-semibold text-saffron -mt-4 tabular-nums">
+                            {g.tertiaryValue}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* X-Axis Category Labels */}
+          <div className="flex items-start gap-3 mt-2.5">
+            <div className="w-10 shrink-0" />
+            <div className="flex-1 flex justify-around gap-4 px-2">
+              {groups.map((g, idx) => (
+                <div
+                  key={`${g.label}-axis-${idx}`}
+                  title={g.label}
+                  className="flex-1 max-w-[110px] text-center text-xs font-medium text-muted truncate"
+                >
+                  {g.label}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Centered Legend */}
+      <div className="flex flex-wrap items-center justify-center gap-6 pt-1 text-xs font-medium text-charcoal">
+        <span className="flex items-center gap-2">
+          <span className="w-3 h-3 rounded-full bg-slate-200 border border-slate-300" />
+          <span className="text-muted">{primaryLabel}</span>
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="w-3 h-3 rounded-full bg-[#001CE8]" />
+          <span className="text-[#001CE8] font-semibold">{secondaryLabel}</span>
+        </span>
+        {tertiaryLabel && (
+          <span className="flex items-center gap-2">
+            <span className="w-3 h-3 rounded-full bg-saffron" />
+            <span className="text-saffron font-semibold">{tertiaryLabel}</span>
+          </span>
+        )}
       </div>
     </div>
   );
@@ -834,6 +783,7 @@ export function ReportsScreen() {
           slug={activeConfig.slug}
           label={activeConfig.label}
           rows={rows}
+          generatedAt={data?.generated_at}
         />
       )}
 
