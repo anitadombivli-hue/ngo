@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './auth';
 import { ToastProvider } from './components/Toast';
 import { ConfirmHost } from './components/Confirm';
@@ -16,17 +16,26 @@ function Workspace() {
   const { user, loading } = useAuth();
   const [view, setView] = useState<View>('dashboard');
 
-  if (loading) return <FullPageLoader label="Restoring your session…" />;
+  useEffect(() => {
+    if (!user || (user.role === 'Coordinator' && (view === 'progress' || view === 'reports'))) {
+      setView('dashboard');
+    }
+  }, [user, view]);
+
+  if (loading) return <FullPageLoader label="Restoring your session..." />;
   if (!user) return <LoginScreen />;
 
+  const activeView: View =
+    user.role === 'Coordinator' && (view === 'progress' || view === 'reports') ? 'dashboard' : view;
+
   return (
-    <AppShell view={view} onView={setView}>
-      {view === 'dashboard' && <DashboardScreen onView={setView} />}
-      {view === 'projects' && <ProjectsScreen />}
-      {view === 'tasks' && <TasksScreen />}
-      {view === 'progress' && user?.role !== 'Coordinator' && <ProgressScreen />}
-      {view === 'reports' && <ReportsScreen/>}
-      {view === 'password' && <PasswordScreen />}
+    <AppShell view={activeView} onView={setView}>
+      {activeView === 'dashboard' && <DashboardScreen onView={setView} />}
+      {activeView === 'projects' && <ProjectsScreen />}
+      {activeView === 'tasks' && <TasksScreen />}
+      {activeView === 'progress' && <ProgressScreen />}
+      {activeView === 'reports' && <ReportsScreen />}
+      {activeView === 'password' && <PasswordScreen />}
     </AppShell>
   );
 }
