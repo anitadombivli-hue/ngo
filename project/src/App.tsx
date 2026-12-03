@@ -24,7 +24,7 @@ function Workspace() {
       {view === 'dashboard' && <DashboardScreen onView={setView} />}
       {view === 'projects' && <ProjectsScreen />}
       {view === 'tasks' && <TasksScreen />}
-      {view === 'progress' && <ProgressScreen />}
+      {view === 'progress' && user?.role !== 'Coordinator' && <ProgressScreen />}
       {view === 'reports' && <ReportsScreen/>}
       {view === 'password' && <PasswordScreen />}
     </AppShell>
