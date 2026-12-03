@@ -107,9 +107,9 @@ export function AppShell({ view, onView, children }: ShellProps) {
 
         {/* Body Area */}
         <div className="flex-1 flex relative">
-         {/* Desktop Floating Pill Sidebar */}
-        <aside className="hidden md:flex print:hidden flex-col w-56 shrink-0 border-r border-white/15 bg-[#001CE8] text-white p-4">
-          <nav className="flex flex-col gap-1.5">
+        {/* Desktop Floating Pill Sidebar */}
+        <aside className="hidden md:flex print:hidden shrink-0 items-center pl-2 z-20">
+          <nav className="sticky top-24 flex flex-col items-center gap-3 bg-[#001CE8] text-white py-4 px-2.5 rounded-full shadow-lg">
             {items.map((n) => {
               const Icon = n.icon;
               const active = view === n.id;
@@ -117,15 +117,16 @@ export function AppShell({ view, onView, children }: ShellProps) {
                 <button
                   key={n.id}
                   type="button"
+                  title={n.label}
+                  aria-label={n.label}
                   onClick={() => handleNav(n.id)}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                  className={`w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                     active
-                      ? 'bg-white text-[#001CE8] font-semibold shadow-sm'
-                      : 'text-white/80 hover:text-white hover:bg-white/15'
+                      ? 'bg-white text-[#001CE8] shadow-sm scale-105'
+                      : 'text-white/85 hover:text-white hover:bg-white/15'
                   }`}
                 >
-                  <Icon size={18} />
-                  <span>{n.label}</span>
+                  <Icon size={21} strokeWidth={2.2} />
                 </button>
               );
             })}
