@@ -206,7 +206,7 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
           </div>
           <div>
             <label className="field-label">CSR / Funding Company Name</label>
-            <input className="field-input" placeholder="CRF: ___" value={funder} onChange={(e) => setFunder(e.target.value)} />
+            <input className="field-input" placeholder="CSR: ___" value={funder} onChange={(e) => setFunder(e.target.value)} />
             {errors.pro_funder && <p className="field-error">{errors.pro_funder}</p>}
           </div>
           <div>

@@ -107,9 +107,9 @@ export function AppShell({ view, onView, children }: ShellProps) {
 
         {/* Body Area */}
         <div className="flex-1 flex relative">
-       {/* Desktop Floating Pill Sidebar */}
-        <aside className="hidden md:flex print:hidden shrink-0 items-start -ml-5 pt-8 z-20">
-          <nav className="sticky top-28 flex flex-col items-center gap-3 bg-[#001CE8] text-white py-4 px-2.5 rounded-full shadow-lg">
+      {/* Desktop Floating Pill Sidebar */}
+        <aside className="hidden md:flex print:hidden shrink-0 items-start pl-4 pt-6 z-20">
+          <nav className="sticky top-24 flex flex-col items-center gap-3 bg-[#001CE8] text-white py-4 px-2.5 rounded-full shadow-lg">
             {items.map((n) => {
               const Icon = n.icon;
               const active = view === n.id;

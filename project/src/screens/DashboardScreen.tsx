@@ -143,7 +143,7 @@ export function DashboardScreen({ onView }: Props) {
     <span>
       Funder:{' '}
       <strong className="text-charcoal">
-        {p.pro_funder?.trim() ? p.pro_funder : 'CRF: ___'}
+        {p.pro_funder?.trim() ? p.pro_funder : 'CSR: ___'}
       </strong>
     </span>
   </div>
