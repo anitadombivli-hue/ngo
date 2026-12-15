@@ -48,61 +48,57 @@ interface ShellProps {
 export function AppShell({ view, onView, children }: ShellProps) {
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [pillOffset, setPillOffset] = useState(0);
-  const lastScrollY = useRef(0);
-  const scrollTimer = useRef<number | null>(null);
+  const [scrollOffset, setScrollOffset] = useState(0);
+  const lastScrollTop = useRef(0);
+  const settleTimer = useRef<number | null>(null);
 
   useEffect(() => {
     const clamp = (val: number, min: number, max: number) =>
       Math.max(min, Math.min(max, val));
 
-    // Smoothly flow toward vertical cursor position relative to viewport center
-    const handleMouseMove = (e: MouseEvent) => {
-      const centerY = window.innerHeight / 2;
-      const deltaFromCenter = e.clientY - centerY;
-      // Subtle magnetic flow: up to +/- 48px based on cursor vertical position
-      const targetOffset = clamp(deltaFromCenter * 0.14, -48, 48);
-      setPillOffset(targetOffset);
-    };
+    // Only react to scroll events (window or inner scroll container)
+    const handleScroll = (e: Event) => {
+      const target = e.target as HTMLElement | Document;
+      const currentTop =
+        target instanceof Document
+          ? window.scrollY
+          : typeof target?.scrollTop === 'number'
+            ? target.scrollTop
+            : window.scrollY;
 
-    // Flow in the direction of page scroll / Down & Up arrow keys
-    const handleScroll = () => {
-      const currentY = window.scrollY;
-      const diff = currentY - lastScrollY.current;
-      lastScrollY.current = currentY;
+      const delta = currentTop - lastScrollTop.current;
+      lastScrollTop.current = currentTop;
 
-      if (diff !== 0) {
-        setPillOffset((prev) => clamp(prev + (diff > 0 ? 18 : -18), -56, 56));
-        if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
-        scrollTimer.current = window.setTimeout(() => {
-          setPillOffset(0);
-        }, 350);
+      if (delta !== 0) {
+        setScrollOffset((prev) => clamp(prev + (delta > 0 ? 16 : -16), -44, 44));
+        if (settleTimer.current) window.clearTimeout(settleTimer.current);
+        settleTimer.current = window.setTimeout(() => {
+          setScrollOffset(0);
+        }, 280);
       }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
-        setPillOffset((prev) => clamp(prev + 24, -56, 56));
+        setScrollOffset((prev) => clamp(prev + 20, -44, 44));
       } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-        setPillOffset((prev) => clamp(prev - 24, -56, 56));
+        setScrollOffset((prev) => clamp(prev - 20, -44, 44));
       } else {
         return;
       }
-      if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
-      scrollTimer.current = window.setTimeout(() => {
-        setPillOffset(0);
-      }, 350);
+      if (settleTimer.current) window.clearTimeout(settleTimer.current);
+      settleTimer.current = window.setTimeout(() => {
+        setScrollOffset(0);
+      }, 280);
     };
 
-    window.addEventListener('mousemove', handleMouseMove, { passive: true });
     window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
     window.addEventListener('keydown', handleKeyDown, { passive: true });
 
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('scroll', handleScroll, { capture: true });
       window.removeEventListener('keydown', handleKeyDown);
-      if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
+      if (settleTimer.current) window.clearTimeout(settleTimer.current);
     };
   }, []);
 
@@ -165,10 +161,10 @@ export function AppShell({ view, onView, children }: ShellProps) {
 
         {/* Body Area */}
         <div className="flex-1 flex relative">
-          {/* Desktop Floating Pill Sidebar (Fixed in viewport + glides with cursor & scroll flow) */}
+          {/* Desktop Floating Pill Sidebar (Scroll-only flow, zero cursor movement) */}
           <aside className="hidden md:block print:hidden w-20 shrink-0 z-20">
             <nav
-              style={{ transform: `translateY(calc(-50% + ${pillOffset}px))` }}
+              style={{ transform: `translateY(calc(-50% + ${scrollOffset}px))` }}
               className="fixed top-1/2 left-6 lg:left-8 flex flex-col items-center gap-3 bg-[#001CE8] text-white py-4 px-2.5 rounded-full shadow-lg transition-transform duration-300 ease-out will-change-transform"
             >
               {items.map((n) => {
