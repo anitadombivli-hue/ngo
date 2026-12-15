@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import {
   LayoutGrid,
   FolderKanban,
@@ -10,6 +10,7 @@ import {
   Menu,
   X,
 } from 'lucide-react';
+import { useState } from 'react';
 import { useAuth } from '../auth';
 import { OrgLogo } from '../components/OrgLogo';
 import { roleBadgeClass, roleLabel } from '../lib/format';
@@ -48,57 +49,48 @@ interface ShellProps {
 export function AppShell({ view, onView, children }: ShellProps) {
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [scrollOffset, setScrollOffset] = useState(0);
-  const lastScrollTop = useRef(0);
-  const settleTimer = useRef<number | null>(null);
+  const pillRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    let rafId = 0;
+    let currentY = 0;
+    let targetY = 0;
+    let lastScroll = window.scrollY;
+
     const clamp = (val: number, min: number, max: number) =>
       Math.max(min, Math.min(max, val));
 
-    // Only react to scroll events (window or inner scroll container)
-    const handleScroll = (e: Event) => {
-      const target = e.target as HTMLElement | Document;
-      const currentTop =
-        target instanceof Document
-          ? window.scrollY
-          : typeof target?.scrollTop === 'number'
-            ? target.scrollTop
-            : window.scrollY;
-
-      const delta = currentTop - lastScrollTop.current;
-      lastScrollTop.current = currentTop;
-
-      if (delta !== 0) {
-        setScrollOffset((prev) => clamp(prev + (delta > 0 ? 16 : -16), -44, 44));
-        if (settleTimer.current) window.clearTimeout(settleTimer.current);
-        settleTimer.current = window.setTimeout(() => {
-          setScrollOffset(0);
-        }, 280);
-      }
+    // Track only the main page scroll (no capture: true so inner tables don't cause jumps)
+    const onScroll = () => {
+      const nextScroll = window.scrollY;
+      const delta = nextScroll - lastScroll;
+      lastScroll = nextScroll;
+      targetY = clamp(targetY + delta * 0.25, -36, 36);
     };
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
-        setScrollOffset((prev) => clamp(prev + 20, -44, 44));
-      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-        setScrollOffset((prev) => clamp(prev - 20, -44, 44));
-      } else {
-        return;
+    // Continuous 60fps critically damped interpolation (zero overshoot/jiggle)
+    const animate = () => {
+      // Ease target back toward 0 smoothly as scrolling slows down
+      targetY *= 0.88;
+      if (Math.abs(targetY) < 0.05) targetY = 0;
+
+      // Smoothly interpolate current visual offset toward target
+      currentY += (targetY - currentY) * 0.14;
+      if (Math.abs(currentY) < 0.02 && targetY === 0) currentY = 0;
+
+      if (pillRef.current) {
+        pillRef.current.style.transform = `translate3d(0, calc(-50% + ${currentY.toFixed(2)}px), 0)`;
       }
-      if (settleTimer.current) window.clearTimeout(settleTimer.current);
-      settleTimer.current = window.setTimeout(() => {
-        setScrollOffset(0);
-      }, 280);
+
+      rafId = window.requestAnimationFrame(animate);
     };
 
-    window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
-    window.addEventListener('keydown', handleKeyDown, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
+    rafId = window.requestAnimationFrame(animate);
 
     return () => {
-      window.removeEventListener('scroll', handleScroll, { capture: true });
-      window.removeEventListener('keydown', handleKeyDown);
-      if (settleTimer.current) window.clearTimeout(settleTimer.current);
+      window.removeEventListener('scroll', onScroll);
+      window.cancelAnimationFrame(rafId);
     };
   }, []);
 
@@ -161,11 +153,12 @@ export function AppShell({ view, onView, children }: ShellProps) {
 
         {/* Body Area */}
         <div className="flex-1 flex relative">
-          {/* Desktop Floating Pill Sidebar (Scroll-only flow, zero cursor movement) */}
+          {/* Desktop Floating Pill Sidebar (Smooth 60fps scroll follow, zero jiggle) */}
           <aside className="hidden md:block print:hidden w-20 shrink-0 z-20">
             <nav
-              style={{ transform: `translateY(calc(-50% + ${scrollOffset}px))` }}
-              className="fixed top-1/2 left-6 lg:left-8 flex flex-col items-center gap-3 bg-[#001CE8] text-white py-4 px-2.5 rounded-full shadow-lg transition-transform duration-300 ease-out will-change-transform"
+              ref={pillRef}
+              style={{ transform: 'translate3d(0, -50%, 0)' }}
+              className="fixed top-1/2 left-6 lg:left-8 flex flex-col items-center gap-3 bg-[#001CE8] text-white py-4 px-2.5 rounded-full shadow-lg will-change-transform"
             >
               {items.map((n) => {
                 const Icon = n.icon;
