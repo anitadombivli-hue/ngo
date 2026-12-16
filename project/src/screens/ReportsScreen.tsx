@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   FileSpreadsheet,
   Printer,
@@ -11,6 +11,10 @@ import {
   CalendarRange,
   AlertCircle,
   BarChart2,
+  Download,
+  ChevronDown,
+  Image as ImageIcon,
+  FileCode2,
 } from 'lucide-react';
 import { useAuth } from '../auth';
 import { OrgLogo } from '../components/OrgLogo';
@@ -150,25 +154,15 @@ interface VerticalBarGroup {
   tertiaryValue?: number;
 }
 
-function ReportGraphPanel({
-  slug,
-  label,
-  rows,
-  generatedAt,
-}: {
-  slug: ReportSlug;
-  label: string;
-  rows: Record<string, unknown>[];
-  generatedAt?: string;
-}) {
-  if (rows.length === 0) {
-    return (
-      <div className="rounded-2xl border border-border/70 bg-white p-6 text-center text-sm text-muted">
-        No records available to generate a graph for {label}.
-      </div>
-    );
-  }
-
+function buildGraphGroups(
+  slug: ReportSlug,
+  rows: Record<string, unknown>[],
+): {
+  primaryLabel: string;
+  secondaryLabel: string;
+  tertiaryLabel: string;
+  groups: VerticalBarGroup[];
+} {
   let primaryLabel = 'Total';
   let secondaryLabel = 'Completed';
   let tertiaryLabel = '';
@@ -223,7 +217,6 @@ function ReportGraphPanel({
       secondaryValue: Number(r.completed_tasks ?? 0),
     }));
   } else {
-    // monthly-activity
     primaryLabel = 'Tasks Created';
     secondaryLabel = 'Tasks Completed';
     tertiaryLabel = 'Projects Started';
@@ -235,7 +228,30 @@ function ReportGraphPanel({
     }));
   }
 
-  // Compute clean Y-axis ticks (4 intervals from 0 to niceMax)
+  return { primaryLabel, secondaryLabel, tertiaryLabel, groups };
+}
+
+function ReportGraphPanel({
+  slug,
+  label,
+  rows,
+  generatedAt,
+}: {
+  slug: ReportSlug;
+  label: string;
+  rows: Record<string, unknown>[];
+  generatedAt?: string;
+}) {
+  if (rows.length === 0) {
+    return (
+      <div className="rounded-2xl border border-border/70 bg-white p-6 text-center text-sm text-muted">
+        No records available to generate a graph for {label}.
+      </div>
+    );
+  }
+
+  const { primaryLabel, secondaryLabel, tertiaryLabel, groups } = buildGraphGroups(slug, rows);
+
   const rawMax = Math.max(
     4,
     ...groups.flatMap((g) => [g.primaryValue, g.secondaryValue, g.tertiaryValue ?? 0]),
@@ -246,7 +262,6 @@ function ReportGraphPanel({
 
   return (
     <div className="rounded-2xl border border-border/70 bg-white p-5 sm:p-7 space-y-5">
-      {/* Chart Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-lg font-heading font-semibold text-charcoal flex items-center gap-2">
@@ -260,20 +275,16 @@ function ReportGraphPanel({
         </div>
       </div>
 
-      {/* Vertical Grouped Bar Chart Area */}
       <div className="overflow-x-auto pb-2">
         <div className="min-w-[540px]">
           <div className="flex items-stretch gap-3 h-64">
-            {/* Y-Axis Labels */}
             <div className="flex flex-col justify-between text-right pr-2 py-0.5 text-xs font-sans text-muted tabular-nums select-none shrink-0 w-10">
               {yTicks.map((tick) => (
                 <span key={tick}>{tick}</span>
               ))}
             </div>
 
-            {/* Plot Grid + Vertical Columns */}
             <div className="relative flex-1 flex items-end justify-around gap-4 border-b border-border/80 px-2">
-              {/* Horizontal Grid Lines */}
               <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
                 {yTicks.map((tick) => (
                   <div
@@ -285,7 +296,6 @@ function ReportGraphPanel({
                 ))}
               </div>
 
-              {/* Column Pairs */}
               {groups.map((g, idx) => {
                 const h1 = Math.round((g.primaryValue / niceMax) * 100);
                 const h2 = Math.round((g.secondaryValue / niceMax) * 100);
@@ -299,7 +309,6 @@ function ReportGraphPanel({
                     key={`${g.label}-${idx}`}
                     className="relative z-10 flex-1 max-w-[110px] h-full flex items-end justify-center gap-1.5 group"
                   >
-                    {/* Light Grey Column (Target / Total) */}
                     <div
                       title={`${g.label} — ${primaryLabel}: ${g.primaryValue}`}
                       className="w-7 sm:w-9 rounded-t-md bg-slate-200/90 hover:bg-slate-300 transition-all duration-500 flex items-start justify-center"
@@ -312,7 +321,6 @@ function ReportGraphPanel({
                       )}
                     </div>
 
-                    {/* Vibrant Blue Column (Achieved / Completed) */}
                     <div
                       title={`${g.label} — ${secondaryLabel}: ${g.secondaryValue}`}
                       className="w-7 sm:w-9 rounded-t-md bg-[#001CE8] hover:opacity-90 transition-all duration-500 flex items-start justify-center"
@@ -325,7 +333,6 @@ function ReportGraphPanel({
                       )}
                     </div>
 
-                    {/* Optional 3rd Column (Projects Started for Monthly Activity) */}
                     {h3 !== null && (
                       <div
                         title={`${g.label} — ${tertiaryLabel}: ${g.tertiaryValue}`}
@@ -345,7 +352,6 @@ function ReportGraphPanel({
             </div>
           </div>
 
-          {/* X-Axis Category Labels */}
           <div className="flex items-start gap-3 mt-2.5">
             <div className="w-10 shrink-0" />
             <div className="flex-1 flex justify-around gap-4 px-2">
@@ -363,7 +369,6 @@ function ReportGraphPanel({
         </div>
       </div>
 
-      {/* Bottom Centered Legend */}
       <div className="flex flex-wrap items-center justify-center gap-6 pt-1 text-xs font-medium text-charcoal">
         <span className="flex items-center gap-2">
           <span className="w-3 h-3 rounded-full bg-slate-200 border border-slate-300" />
@@ -391,6 +396,8 @@ export function ReportsScreen() {
   const visibleReports = REPORTS.filter((r) => !r.adminOnly || isAdmin);
   const [activeSlug, setActiveSlug] = useState<ReportSlug>('project-summary');
   const [showGraph, setShowGraph] = useState(false);
+  const [saveMenuOpen, setSaveMenuOpen] = useState(false);
+  const saveMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Filter states
   const [projects, setProjects] = useState<Project[]>([]);
@@ -408,6 +415,17 @@ export function ReportsScreen() {
 
   const activeConfig =
     visibleReports.find((r) => r.slug === activeSlug) ?? visibleReports[0];
+
+  // Close Save dropdown when clicking outside
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (saveMenuRef.current && !saveMenuRef.current.contains(e.target as Node)) {
+        setSaveMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
 
   // Load projects for Task Status project_id dropdown
   useEffect(() => {
@@ -496,8 +514,9 @@ export function ReportsScreen() {
     };
   }, [activeConfig.slug, projectId, status, priority, fromDate, toDate]);
 
-  // CSV Download via ?format=csv with Authorization header
+  // 1. Save as CSV via backend ?format=csv
   const handleExportCsv = async () => {
+    setSaveMenuOpen(false);
     if (fromDate && toDate && fromDate > toDate) {
       setError('"From" date cannot be after "To" date.');
       return;
@@ -525,6 +544,298 @@ export function ReportsScreen() {
     } finally {
       setExporting(false);
     }
+  };
+
+  // 2. Save as PDF via browser print dialog
+  const handleExportPdf = () => {
+    setSaveMenuOpen(false);
+    window.print();
+  };
+
+  // 3. Save as JSON
+  const handleExportJson = () => {
+    setSaveMenuOpen(false);
+    const payload = {
+      organization: 'Sevavardhini',
+      report: activeConfig.label,
+      generated_at: data?.generated_at ?? new Date().toISOString(),
+      summary: data?.summary ?? {},
+      count: data?.count ?? rows.length,
+      rows,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${activeConfig.slug}-report.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  // 4. Save as JPG (renders header, summary KPIs, active graph, and table onto Canvas)
+  const handleExportJpg = () => {
+    setSaveMenuOpen(false);
+    const scale = 2; // Retina-sharp output
+    const width = 1120;
+    const pad = 44;
+
+    const kpiHeight = summaryCards.length > 0 ? 96 : 0;
+    const graphHeight = showGraph && rows.length > 0 ? 310 : 0;
+    const rowHeight = 36;
+    const tableHeaderHeight = 40;
+    const maxRows = Math.min(rows.length, 30);
+    const tableHeight = tableHeaderHeight + Math.max(1, maxRows) * rowHeight + 24;
+    const totalHeight = Math.max(460, 140 + kpiHeight + graphHeight + tableHeight + 50);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width * scale;
+    canvas.height = totalHeight * scale;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.scale(scale, scale);
+
+    // Background
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, width, totalHeight);
+
+    // Top Royal Blue accent bar
+    ctx.fillStyle = '#001CE8';
+    ctx.fillRect(0, 0, width, 8);
+
+    // Header
+    ctx.fillStyle = '#1F2937';
+    ctx.font = 'bold 22px Inter, system-ui, sans-serif';
+    ctx.fillText(`Sevavardhini — ${activeConfig.label}`, pad, 52);
+
+    ctx.fillStyle = '#6B7280';
+    ctx.font = '13px Inter, system-ui, sans-serif';
+    const generatedLabel = data?.generated_at
+      ? new Date(data.generated_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+      : new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' });
+    ctx.fillText(`Generated: ${generatedLabel}  •  Total Records: ${data?.count ?? rows.length}`, pad, 76);
+
+    ctx.strokeStyle = '#E5E7EB';
+    ctx.beginPath();
+    ctx.moveTo(pad, 94);
+    ctx.lineTo(width - pad, 94);
+    ctx.stroke();
+
+    let cursorY = 116;
+
+    // Summary KPI Cards
+    if (summaryCards.length > 0) {
+      const visibleCards = summaryCards.slice(0, 5);
+      const gap = 14;
+      const cardW = (width - pad * 2 - gap * (visibleCards.length - 1)) / visibleCards.length;
+      visibleCards.forEach((card, idx) => {
+        const x = pad + idx * (cardW + gap);
+        ctx.fillStyle = '#FAF8F5';
+        ctx.strokeStyle = '#E5E7EB';
+        ctx.beginPath();
+        ctx.roundRect(x, cursorY, cardW, 74, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#6B7280';
+        ctx.font = '11px Inter, system-ui, sans-serif';
+        ctx.fillText(card.label.slice(0, 22), x + 14, cursorY + 24);
+
+        ctx.fillStyle = '#1F2937';
+        ctx.font = 'bold 22px Inter, system-ui, sans-serif';
+        ctx.fillText(String(card.value), x + 14, cursorY + 54);
+      });
+      cursorY += kpiHeight;
+    }
+
+    // Optional Vertical Column Graph (when Generate Graph is active)
+    if (showGraph && rows.length > 0) {
+      const { primaryLabel, secondaryLabel, groups } = buildGraphGroups(activeConfig.slug, rows);
+      const visibleGroups = groups.slice(0, 8);
+      const rawMax = Math.max(4, ...visibleGroups.flatMap((g) => [g.primaryValue, g.secondaryValue]));
+      const step = Math.max(1, Math.ceil(rawMax / 4));
+      const niceMax = step * 4;
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#E5E7EB';
+      ctx.beginPath();
+      ctx.roundRect(pad, cursorY, width - pad * 2, 286, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      const plotLeft = pad + 56;
+      const plotRight = width - pad - 28;
+      const plotTop = cursorY + 34;
+      const plotBottom = cursorY + 224;
+      const plotH = plotBottom - plotTop;
+      const plotW = plotRight - plotLeft;
+
+      // Grid lines & Y-axis ticks
+      ctx.font = '11px Inter, system-ui, sans-serif';
+      for (let i = 0; i <= 4; i++) {
+        const val = step * i;
+        const y = plotBottom - (val / niceMax) * plotH;
+        ctx.fillStyle = '#6B7280';
+        ctx.textAlign = 'right';
+        ctx.fillText(String(val), plotLeft - 10, y + 4);
+
+        ctx.strokeStyle = i === 0 ? '#D1D5DB' : '#F3F4F6';
+        ctx.beginPath();
+        ctx.moveTo(plotLeft, y);
+        ctx.lineTo(plotRight, y);
+        ctx.stroke();
+      }
+      ctx.textAlign = 'left';
+
+      // Vertical bar pairs
+      const slotW = plotW / Math.max(1, visibleGroups.length);
+      const barW = Math.min(28, slotW * 0.28);
+
+      visibleGroups.forEach((g, idx) => {
+        const centerX = plotLeft + slotW * idx + slotW / 2;
+        const h1 = (g.primaryValue / niceMax) * plotH;
+        const h2 = (g.secondaryValue / niceMax) * plotH;
+
+        // Primary (grey) bar
+        ctx.fillStyle = '#E2E8F0';
+        ctx.fillRect(centerX - barW - 3, plotBottom - h1, barW, h1);
+
+        // Secondary (Royal Blue) bar
+        ctx.fillStyle = '#001CE8';
+        ctx.fillRect(centerX + 3, plotBottom - h2, barW, h2);
+
+        // X-axis label
+        ctx.fillStyle = '#4B5563';
+        ctx.font = '11px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        const shortLabel = g.label.length > 14 ? `${g.label.slice(0, 13)}…` : g.label;
+        ctx.fillText(shortLabel, centerX, plotBottom + 18);
+      });
+      ctx.textAlign = 'left';
+
+      // Bottom legend
+      const legendY = cursorY + 266;
+      ctx.fillStyle = '#E2E8F0';
+      ctx.beginPath();
+      ctx.arc(width / 2 - 110, legendY - 4, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#6B7280';
+      ctx.font = '12px Inter, system-ui, sans-serif';
+      ctx.fillText(primaryLabel, width / 2 - 98, legendY);
+
+      ctx.fillStyle = '#001CE8';
+      ctx.beginPath();
+      ctx.arc(width / 2 + 16, legendY - 4, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#001CE8';
+      ctx.font = 'bold 12px Inter, system-ui, sans-serif';
+      ctx.fillText(secondaryLabel, width / 2 + 28, legendY);
+
+      cursorY += graphHeight;
+    }
+
+    // Table Preview
+    let headers: string[] = [];
+    let tableRows: string[][] = [];
+
+    if (activeConfig.slug === 'project-summary' || activeConfig.slug === 'completed-projects') {
+      headers = ['Project', 'Domain', 'CSR / Funder', 'Manager', 'Status', 'Completion'];
+      tableRows = rows.slice(0, maxRows).map((r) => [
+        String(r.pro_title ?? '—'),
+        String(r.pro_domain ?? '—'),
+        String(r.pro_funder || 'Not specified'),
+        String(r.manager_name ?? '—'),
+        String(r.pro_status ?? '—'),
+        `${Number(r.completion_percentage ?? 0)}%`,
+      ]);
+    } else if (activeConfig.slug === 'task-status' || activeConfig.slug === 'priority') {
+      headers = ['Task Title', 'Project', 'Coordinator', 'Priority', 'Status', 'Deadline'];
+      tableRows = rows.slice(0, maxRows).map((r) => [
+        String(r.task_title ?? '—'),
+        String(r.pro_title ?? '—'),
+        String(r.assigned_to_name || 'Unassigned'),
+        String(r.task_priority ?? '—'),
+        String(r.task_status ?? '—').replace('_', ' '),
+        formatDate(r.deadline),
+      ]);
+    } else if (activeConfig.slug === 'by-domain' || activeConfig.slug === 'funders') {
+      headers = [
+        activeConfig.slug === 'by-domain' ? 'Domain' : 'Funder / CSR',
+        'Projects',
+        'Planning',
+        'Ongoing',
+        'Completed',
+        'Completion',
+      ];
+      tableRows = rows.slice(0, maxRows).map((r) => [
+        String(r.group_name || 'Not specified'),
+        String(r.total_projects ?? 0),
+        String(r.planning ?? 0),
+        String(r.ongoing ?? 0),
+        String(r.completed ?? 0),
+        `${Number(r.completion_percentage ?? 0)}%`,
+      ]);
+    } else {
+      headers = ['Month', 'Projects Started', 'Tasks Created', 'Tasks Completed'];
+      tableRows = rows.slice(0, maxRows).map((r) => [
+        String(r.month ?? '—'),
+        String(r.projects_started ?? 0),
+        String(r.tasks_created ?? 0),
+        String(r.tasks_completed ?? 0),
+      ]);
+    }
+
+    const tableW = width - pad * 2;
+    const colW = tableW / headers.length;
+
+    // Table Header
+    ctx.fillStyle = '#FAF5EE';
+    ctx.fillRect(pad, cursorY, tableW, tableHeaderHeight);
+    ctx.fillStyle = '#6B7280';
+    ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+    headers.forEach((h, i) => {
+      ctx.fillText(h.toUpperCase(), pad + i * colW + 12, cursorY + 25);
+    });
+    cursorY += tableHeaderHeight;
+
+    // Table Rows
+    if (tableRows.length === 0) {
+      ctx.fillStyle = '#6B7280';
+      ctx.font = '13px Inter, system-ui, sans-serif';
+      ctx.fillText('No records found for this report.', pad + 12, cursorY + 24);
+    } else {
+      tableRows.forEach((cells, rIdx) => {
+        if (rIdx % 2 === 1) {
+          ctx.fillStyle = '#FAFAFA';
+          ctx.fillRect(pad, cursorY, tableW, rowHeight);
+        }
+        ctx.strokeStyle = '#F3F4F6';
+        ctx.beginPath();
+        ctx.moveTo(pad, cursorY + rowHeight);
+        ctx.lineTo(width - pad, cursorY + rowHeight);
+        ctx.stroke();
+
+        ctx.fillStyle = '#1F2937';
+        ctx.font = '12px Inter, system-ui, sans-serif';
+        cells.forEach((val, cIdx) => {
+          const clipped = val.length > 22 ? `${val.slice(0, 21)}…` : val;
+          ctx.fillText(clipped, pad + cIdx * colW + 12, cursorY + 23);
+        });
+        cursorY += rowHeight;
+      });
+    }
+
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${activeConfig.slug}-report.jpg`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      },
+      'image/jpeg',
+      0.95,
+    );
   };
 
   // Flatten summary object into KPI cards
@@ -595,23 +906,75 @@ export function ReportsScreen() {
             <BarChart2 size={16} />
             <span>{showGraph ? 'Hide Graph' : 'Generate Graph'}</span>
           </button>
-          <button
-            type="button"
-            disabled={exporting || Boolean(error)}
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border bg-white hover:bg-cream disabled:opacity-50 text-charcoal text-sm font-medium transition-colors cursor-pointer"
-          >
-            <FileSpreadsheet size={16} />
-            <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-saffron hover:opacity-95 text-white text-sm font-medium shadow-sm transition-opacity cursor-pointer"
-          >
-            <Printer size={16} />
-            <span>Print / Save PDF</span>
-          </button>
+
+          {/* Multi-Format Save Dropdown */}
+          <div className="relative" ref={saveMenuRef}>
+            <button
+              type="button"
+              disabled={loading || exporting || Boolean(error)}
+              onClick={() => setSaveMenuOpen((prev) => !prev)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-saffron hover:opacity-95 disabled:opacity-50 text-white text-sm font-medium shadow-sm transition-opacity cursor-pointer"
+            >
+              <Download size={16} />
+              <span>{exporting ? 'Saving...' : 'Save Report'}</span>
+              <ChevronDown
+                size={15}
+                className={`transition-transform duration-200 ${saveMenuOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {saveMenuOpen && (
+              <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-border bg-white shadow-xl py-1.5 z-30">
+                <button
+                  type="button"
+                  onClick={handleExportPdf}
+                  className="w-full px-4 py-2.5 text-left text-sm text-charcoal hover:bg-cream/60 flex items-center gap-2.5 cursor-pointer"
+                >
+                  <Printer size={16} className="text-saffron shrink-0" />
+                  <div>
+                    <div className="font-medium leading-tight">Save as PDF</div>
+                    <div className="text-[11px] text-muted">Print-ready letterhead layout</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportJpg}
+                  className="w-full px-4 py-2.5 text-left text-sm text-charcoal hover:bg-cream/60 flex items-center gap-2.5 cursor-pointer"
+                >
+                  <ImageIcon size={16} className="text-[#001CE8] shrink-0" />
+                  <div>
+                    <div className="font-medium leading-tight">Save as JPG</div>
+                    <div className="text-[11px] text-muted">High-res image snapshot</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="w-full px-4 py-2.5 text-left text-sm text-charcoal hover:bg-cream/60 flex items-center gap-2.5 cursor-pointer"
+                >
+                  <FileSpreadsheet size={16} className="text-emerald-600 shrink-0" />
+                  <div>
+                    <div className="font-medium leading-tight">Save as CSV</div>
+                    <div className="text-[11px] text-muted">Excel / spreadsheet format</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportJson}
+                  className="w-full px-4 py-2.5 text-left text-sm text-charcoal hover:bg-cream/60 flex items-center gap-2.5 cursor-pointer"
+                >
+                  <FileCode2 size={16} className="text-muted shrink-0" />
+                  <div>
+                    <div className="font-medium leading-tight">Save as JSON</div>
+                    <div className="text-[11px] text-muted">Structured raw data</div>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -777,7 +1140,7 @@ export function ReportsScreen() {
         </div>
       )}
 
-      {/* Generated Graph Panel (toggled via "Generate Graph" button, also visible when printing PDF) */}
+      {/* Generated Graph Panel */}
       {showGraph && !loading && !error && (
         <ReportGraphPanel
           slug={activeConfig.slug}
