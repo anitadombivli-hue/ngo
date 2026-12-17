@@ -916,7 +916,7 @@ export function ReportsScreen() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-saffron hover:opacity-95 disabled:opacity-50 text-white text-sm font-medium shadow-sm transition-opacity cursor-pointer"
             >
               <Download size={16} />
-              <span>{exporting ? 'Saving...' : 'Save Report'}</span>
+              <span>{exporting ? 'Saving...' : 'Export or Print / Save Report'}</span>
               <ChevronDown
                 size={15}
                 className={`transition-transform duration-200 ${saveMenuOpen ? 'rotate-180' : ''}`}
@@ -932,7 +932,7 @@ export function ReportsScreen() {
                 >
                   <Printer size={16} className="text-saffron shrink-0" />
                   <div>
-                    <div className="font-medium leading-tight">Save as PDF</div>
+                    <div className="font-medium leading-tight"> Print /Save as PDF</div>
                     <div className="text-[11px] text-muted">Print-ready letterhead layout</div>
                   </div>
                 </button>
