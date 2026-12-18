@@ -530,17 +530,16 @@ export function ReportsScreen() {
   const rows = useMemo(() => {
     const rawRows = data?.rows ?? [];
     return rawRows.filter((r) => {
-      if (districtFilter.trim()) {
-        const dist = String(r.district ?? '').toLowerCase();
-        if (!dist.includes(districtFilter.trim().toLowerCase())) return false;
-      }
-      if (partnerFilter.trim()) {
-        const partners = formatPartners(r.partner_organisations).toLowerCase();
-        if (!partners.includes(partnerFilter.trim().toLowerCase())) return false;
+      if (status && activeConfig.filters.includes('status')) {
+        if (activeConfig.slug === 'task-status' || activeConfig.slug === 'priority') {
+          if (String(r.task_status ?? '') !== status) return false;
+        } else if (activeConfig.slug === 'project-summary' || activeConfig.slug === 'completed-projects') {
+          if (String(r.pro_status ?? '') !== status) return false;
+        }
       }
       return true;
     });
-  }, [data?.rows, districtFilter, partnerFilter]);
+  }, [data?.rows, status, activeConfig.slug, activeConfig.filters, districtFilter, partnerFilter]);
 
   // 1. Save as CSV via backend ?format=csv
   const handleExportCsv = async () => {
@@ -934,7 +933,7 @@ export function ReportsScreen() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-saffron hover:opacity-95 disabled:opacity-50 text-white text-sm font-medium shadow-sm transition-opacity cursor-pointer"
             >
               <Download size={16} />
-              <span>{exporting ? 'Saving...' : 'Export or Print / Save Report'}</span>
+              <span>{exporting ? 'Saving...' : 'Export or Print '}</span>
               <ChevronDown
                 size={15}
                 className={`transition-transform duration-200 ${saveMenuOpen ? 'rotate-180' : ''}`}
@@ -950,7 +949,7 @@ export function ReportsScreen() {
                 >
                   <Printer size={16} className="text-saffron shrink-0" />
                   <div>
-                    <div className="font-medium leading-tight">Print / Save as PDF</div>
+                    <div className="font-medium leading-tight">Save as PDF</div>
                     <div className="text-[11px] text-muted">Print-ready letterhead layout</div>
                   </div>
                 </button>
