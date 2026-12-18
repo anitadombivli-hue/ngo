@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, Search, ListTodo, Pencil, Trash2, Check, AlertTriangle } from 'lucide-react';
+import { Plus, Search, ListTodo, Pencil, Trash2, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../auth';
 import { api, ApiRequestError } from '../api';
 import { usePortfolio } from '../usePortfolio';
@@ -36,6 +36,31 @@ function isTaskOverdue(t: Task): boolean {
   return !Number.isNaN(due.getTime()) && due.getTime() < Date.now();
 }
 
+function AnimatedTick({ checked }: { checked: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`h-3.5 w-3.5 transition-all duration-200 ${
+        checked ? 'opacity-100 scale-100' : 'opacity-0 scale-50'
+      }`}
+    >
+      <polyline
+        points="20 6 9 17 4 12"
+        style={{
+          strokeDasharray: 24,
+          strokeDashoffset: checked ? 0 : 24,
+          transition: 'stroke-dashoffset 250ms ease-out',
+        }}
+      />
+    </svg>
+  );
+}
+
 export function TasksScreen() {
   const { user } = useAuth();
   const { notify } = useToast();
@@ -50,7 +75,10 @@ export function TasksScreen() {
   const [projectFilter, setProjectFilter] = useState<'All' | number>('All');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
-  const [toggling, setToggling] = useState<number | null>(null);
+
+  // Instant optimistic status overrides & pop animation state
+  const [optimisticStatuses, setOptimisticStatuses] = useState<Record<number, TaskStatus>>({});
+  const [animatingId, setAnimatingId] = useState<number | null>(null);
 
   // Overdue update modal (shown when a Project Officer updates an overdue task)
   const [overdueTarget, setOverdueTarget] = useState<{ task: Task; nextStatus: TaskStatus } | null>(null);
@@ -58,8 +86,17 @@ export function TasksScreen() {
   const [overdueRemark, setOverdueRemark] = useState('');
   const [savingOverdue, setSavingOverdue] = useState(false);
 
+  // Merge any optimistic status updates onto the tasks list
+  const displayTasks = useMemo(() => {
+    return tasks.map((t) =>
+      optimisticStatuses[t.task_id]
+        ? { ...t, task_status: optimisticStatuses[t.task_id] }
+        : t
+    );
+  }, [tasks, optimisticStatuses]);
+
   const filtered = useMemo(() => {
-    return tasks.filter((t) => {
+    return displayTasks.filter((t) => {
       if (statusFilter !== 'All' && t.task_status !== statusFilter) return false;
       if (priorityFilter !== 'All' && t.task_priority !== priorityFilter) return false;
       if (projectFilter !== 'All' && t.project_id !== projectFilter) return false;
@@ -73,7 +110,7 @@ export function TasksScreen() {
       }
       return true;
     });
-  }, [tasks, statusFilter, priorityFilter, projectFilter, query]);
+  }, [displayTasks, statusFilter, priorityFilter, projectFilter, query]);
 
   async function cycleStatus(task: Task) {
     const next: TaskStatus =
@@ -87,15 +124,31 @@ export function TasksScreen() {
       return;
     }
 
-    setToggling(task.task_id);
+    // 1. Update UI immediately & trigger pop animation when marking Completed
+    setOptimisticStatuses((prev) => ({ ...prev, [task.task_id]: next }));
+    if (next === 'Completed') {
+      setAnimatingId(task.task_id);
+      setTimeout(() => setAnimatingId((curr) => (curr === task.task_id ? null : curr)), 350);
+    }
+
+    // 2. Sync with backend in the background
     try {
       await api.tasks.updateStatus(task.task_id, next);
       await reload();
+      setOptimisticStatuses((prev) => {
+        const copy = { ...prev };
+        delete copy[task.task_id];
+        return copy;
+      });
       notify(`Task marked ${taskStatusDisplay(next)}.`);
     } catch (err) {
+      // 3. Roll back only if the API request fails
+      setOptimisticStatuses((prev) => {
+        const copy = { ...prev };
+        delete copy[task.task_id];
+        return copy;
+      });
       notify(err instanceof ApiRequestError ? err.message : 'Cannot reach the server, please try again', 'error');
-    } finally {
-      setToggling(null);
     }
   }
 
@@ -234,7 +287,7 @@ export function TasksScreen() {
             const isOfficer = user?.role === 'Coordinator';
             const canToggle = canManage || (isOfficer && t.task_assigned_to === user?.user_id);
             const showRemarks = isOfficer && t.task_assigned_to === user?.user_id;
-            const busy = toggling === t.task_id;
+            const isPopping = animatingId === t.task_id;
             return (
               <div
                 key={t.task_id}
@@ -247,31 +300,30 @@ export function TasksScreen() {
                     <button
                       type="button"
                       onClick={() => cycleStatus(t)}
-                      disabled={busy}
-                      className={`mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all cursor-pointer ${
+                      className={`mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all duration-200 cursor-pointer shrink-0 ${
                         isCompleted
                           ? 'bg-saffron border-saffron text-white'
                           : 'border-border hover:border-saffron bg-white'
-                      }`}
+                      } ${isPopping ? 'scale-125' : 'scale-100'}`}
                       aria-label="Toggle task status"
                       title="Cycle status: Pending → In Progress → Completed"
                     >
-                      {busy ? <Spinner size={14} /> : isCompleted ? <Check size={14} /> : null}
+                      <AnimatedTick checked={isCompleted} />
                     </button>
                   ) : (
                     <span
-                      className={`mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center ${
+                      className={`mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition-all duration-200 ${
                         isCompleted ? 'bg-saffron border-saffron text-white' : 'border-border bg-white'
                       }`}
                     >
-                      {isCompleted && <Check size={14} />}
+                      <AnimatedTick checked={isCompleted} />
                     </span>
                   )}
 
                   <div className="flex-1 w-full">
                     <div className="flex flex-wrap items-center gap-2 mb-1">
                       <h4
-                        className={`text-sm font-semibold text-charcoal ${
+                        className={`text-sm font-semibold text-charcoal transition-colors duration-200 ${
                           isCompleted ? 'line-through text-muted' : ''
                         }`}
                       >
@@ -305,7 +357,7 @@ export function TasksScreen() {
                 </div>
 
                 <div className="flex items-center gap-2 self-center">
-                  <span className={`badge ${taskStatusBadgeClass(t.task_status)}`}>
+                  <span className={`badge transition-all duration-200 ${taskStatusBadgeClass(t.task_status)}`}>
                     {taskStatusDisplay(t.task_status)}
                   </span>
                   {canManage && (
