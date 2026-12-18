@@ -1,26 +1,72 @@
-import { useMemo } from 'react';
-import { FolderKanban, ListChecks, Clock, CircleDot, BarChart3 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import {
+  FolderKanban,
+  ListChecks,
+  CircleDot,
+  BarChart3,
+  AlertTriangle,
+  CheckCircle2,
+} from 'lucide-react';
 import { useAuth } from '../auth';
 import { usePortfolio, progressForProject } from '../usePortfolio';
 import { InlineLoader, ErrorState, EmptyState } from '../components/Feedback';
-import { projectStatusBadgeClass, formatDate, roleLabel } from '../lib/format';
+import { Modal } from '../components/Modal';
+import {
+  projectStatusBadgeClass,
+  taskStatusBadgeClass,
+  taskStatusDisplay,
+  formatDate,
+  roleLabel,
+} from '../lib/format';
+import type { Project, Task } from '../types';
 import type { View } from './AppShell';
 
 interface Props {
   onView: (v: View) => void;
 }
 
+function isDelayed(t: Task): boolean {
+  if (!t.deadline || t.task_status === 'Completed') return false;
+  const due = new Date(t.deadline + (t.deadline.length === 10 ? 'T23:59:59' : ''));
+  return !Number.isNaN(due.getTime()) && due.getTime() < Date.now();
+}
+
 export function DashboardScreen({ onView }: Props) {
   const { user } = useAuth();
   const { projects, tasks, loading, error, reload } = usePortfolio();
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [delayedOpen, setDelayedOpen] = useState(false);
 
   const stats = useMemo(() => {
     const active = projects.filter((p) => p.pro_status !== 'Completed').length;
     const done = tasks.filter((t) => t.task_status === 'Completed').length;
     const inProgress = tasks.filter((t) => t.task_status === 'In_Progress').length;
     const pending = tasks.filter((t) => t.task_status === 'Pending').length;
-    return { active, done, inProgress, pending, totalTasks: tasks.length };
+    const delayed = tasks.filter(isDelayed);
+    return { active, done, inProgress, pending, delayed, totalTasks: tasks.length };
   }, [projects, tasks]);
+
+  const completedProjects = useMemo(
+    () => projects.filter((p) => p.pro_status === 'Completed'),
+    [projects],
+  );
+
+  const activeProjects = useMemo(
+    () => projects.filter((p) => p.pro_status !== 'Completed'),
+    [projects],
+  );
+
+  // Aggregate common delay issues for the chart inside Delayed Overview
+  const delayIssues = useMemo(() => {
+    const counts = new Map<string, number>();
+    stats.delayed.forEach((t) => {
+      const reason = t.overdue_reason?.trim() || 'Reason Not Specified';
+      counts.set(reason, (counts.get(reason) ?? 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .map(([reason, count]) => ({ reason, count }))
+      .sort((a, b) => b.count - a.count);
+  }, [stats.delayed]);
 
   if (loading) return <InlineLoader label="Loading your workspace…" />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
@@ -33,6 +79,7 @@ export function DashboardScreen({ onView }: Props) {
       icon: FolderKanban,
       accent: 'text-saffron',
       bg: 'bg-cream',
+      onClick: () => onView('projects'),
     },
     {
       label: 'Tasks Completed',
@@ -41,22 +88,25 @@ export function DashboardScreen({ onView }: Props) {
       icon: ListChecks,
       accent: 'text-golden',
       bg: 'bg-cream',
+      onClick: () => onView('tasks'),
     },
     {
       label: 'In Progress',
       value: stats.inProgress,
       sub: 'Being worked on',
       icon: CircleDot,
-      accent: 'text-saffron',
-      bg: 'bg-cream',
+      accent: 'text-[#001CE8]',
+      bg: 'bg-blue-50',
+      onClick: () => onView('tasks'),
     },
     {
-      label: 'Pending',
-      value: stats.pending,
-      sub: 'Not yet started',
-      icon: Clock,
-      accent: 'text-muted',
-      bg: 'bg-inputbg',
+      label: 'Delayed Tasks',
+      value: stats.delayed.length,
+      sub: 'Click for overview',
+      icon: AlertTriangle,
+      accent: 'text-red-600',
+      bg: 'bg-red-50',
+      onClick: () => setDelayedOpen(true),
     },
   ];
 
@@ -68,6 +118,10 @@ export function DashboardScreen({ onView }: Props) {
     { label: 'In Progress', count: stats.inProgress, color: '#001CE8' },
     { label: 'Pending', count: stats.pending, color: '#F9B233' },
   ];
+
+  const selectedProjectTasks = selectedProject
+    ? tasks.filter((t) => t.project_id === selectedProject.pro_id)
+    : [];
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -85,7 +139,12 @@ export function DashboardScreen({ onView }: Props) {
         {cards.map((c) => {
           const Icon = c.icon;
           return (
-            <article key={c.label} className="card-hover p-6 group">
+            <button
+              key={c.label}
+              type="button"
+              onClick={c.onClick}
+              className="card-hover p-6 group text-left cursor-pointer w-full"
+            >
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-heading font-medium text-muted">{c.label}</h3>
                 <span
@@ -98,7 +157,7 @@ export function DashboardScreen({ onView }: Props) {
                 <span className="text-3xl sm:text-4xl font-bold font-body text-charcoal">{c.value}</span>
                 <span className="text-xs font-semibold text-saffron uppercase tracking-wider">{c.sub}</span>
               </div>
-            </article>
+            </button>
           );
         })}
       </section>
@@ -168,12 +227,14 @@ export function DashboardScreen({ onView }: Props) {
         )}
       </section>
 
-      {/* Project Pulse */}
+      {/* Project Pulse (Clickable -> Task Breakdown) */}
       <section className="card p-6 sm:p-8">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h2 className="text-xl font-heading font-semibold text-charcoal">Project Pulse</h2>
-            <p className="text-sm text-muted mt-0.5">Delivery progress from completed tasks.</p>
+            <p className="text-sm text-muted mt-0.5">
+              Click any project to inspect its task breakdown.
+            </p>
           </div>
           <button
             type="button"
@@ -184,14 +245,23 @@ export function DashboardScreen({ onView }: Props) {
           </button>
         </div>
 
-        {projects.length === 0 ? (
-          <EmptyState title="No projects yet" subtitle="Projects you manage will appear here." icon={<FolderKanban size={24} />} />
+        {activeProjects.length === 0 ? (
+          <EmptyState
+            title="No active projects"
+            subtitle="Active projects you manage will appear here."
+            icon={<FolderKanban size={24} />}
+          />
         ) : (
           <div className="space-y-5">
-            {projects.slice(0, 5).map((p) => {
+            {activeProjects.slice(0, 6).map((p) => {
               const pct = progressForProject(p.pro_id, tasks);
               return (
-                <div key={p.pro_id} className="bg-cream/60 rounded-xl border border-border/70 p-4">
+                <button
+                  key={p.pro_id}
+                  type="button"
+                  onClick={() => setSelectedProject(p)}
+                  className="w-full text-left bg-cream/60 hover:bg-cream rounded-xl border border-border/70 p-4 transition-colors cursor-pointer"
+                >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-base font-semibold font-heading text-charcoal">{p.pro_title}</h3>
@@ -217,18 +287,179 @@ export function DashboardScreen({ onView }: Props) {
                       <span>
                         Funder:{' '}
                         <strong className="text-charcoal">
-                          {p.pro_funder?.trim() ? p.pro_funder : 'CSR: ___'}
+                          {p.pro_funder?.trim() ? p.pro_funder : 'NA'}
                         </strong>
                       </span>
                     </div>
                     <span>Due {formatDate(p.end_date)}</span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
         )}
       </section>
+
+      {/* Completed Projects Section */}
+      <section className="card p-6 sm:p-8">
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <h2 className="text-xl font-heading font-semibold text-charcoal flex items-center gap-2">
+              <CheckCircle2 size={20} className="text-emerald-600" />
+              <span>Completed Projects</span>
+            </h2>
+            <p className="text-sm text-muted mt-0.5">
+              Delivered initiatives — click any project for its task summary.
+            </p>
+          </div>
+          <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+            {completedProjects.length} Completed
+          </span>
+        </div>
+
+        {completedProjects.length === 0 ? (
+          <EmptyState
+            title="No completed projects yet"
+            subtitle="Projects marked Completed will be listed here."
+            icon={<CheckCircle2 size={24} />}
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {completedProjects.map((p) => {
+              const pct = progressForProject(p.pro_id, tasks);
+              return (
+                <button
+                  key={p.pro_id}
+                  type="button"
+                  onClick={() => setSelectedProject(p)}
+                  className="text-left rounded-xl border border-emerald-200/70 bg-emerald-50/40 hover:bg-emerald-50 p-4 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <h3 className="text-sm font-semibold font-heading text-charcoal truncate">
+                      {p.pro_title}
+                    </h3>
+                    <span className="text-xs font-bold text-emerald-700 shrink-0">{pct}%</span>
+                  </div>
+                  <p className="text-xs text-muted">
+                    Lead: {p.manager_name} • Completed {formatDate(p.end_date)}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Project Task Breakdown Modal */}
+      <Modal
+        open={!!selectedProject}
+        onClose={() => setSelectedProject(null)}
+        title={selectedProject ? `${selectedProject.pro_title} — Task Breakdown` : ''}
+        size="lg"
+      >
+        {selectedProject && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
+              <span className={`badge ${projectStatusBadgeClass(selectedProject.pro_status)}`}>
+                {selectedProject.pro_status}
+              </span>
+              <span>Lead: <strong className="text-charcoal">{selectedProject.manager_name}</strong></span>
+              <span>•</span>
+              <span>{selectedProjectTasks.length} Tasks</span>
+            </div>
+
+            {selectedProjectTasks.length === 0 ? (
+              <p className="text-sm text-muted py-6 text-center">No tasks assigned to this project yet.</p>
+            ) : (
+              <div className="divide-y divide-border/60 rounded-xl border border-border overflow-hidden">
+                {selectedProjectTasks.map((t) => (
+                  <div key={t.task_id} className="p-3.5 flex items-center justify-between gap-3 bg-white">
+                    <div>
+                      <p className="text-sm font-medium text-charcoal">{t.task_title}</p>
+                      <p className="text-xs text-muted">
+                        Project Officer: {t.assigned_to_name ?? 'Unassigned'} • Due {formatDate(t.deadline)}
+                      </p>
+                    </div>
+                    <span className={`badge ${taskStatusBadgeClass(t.task_status)}`}>
+                      {taskStatusDisplay(t.task_status)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Delayed Tasks Overview Modal (with Chart of Common Issues) */}
+      <Modal
+        open={delayedOpen}
+        onClose={() => setDelayedOpen(false)}
+        title="Delayed Tasks Overview"
+        size="lg"
+      >
+        <div className="space-y-6">
+          {stats.delayed.length === 0 ? (
+            <p className="text-sm text-muted py-8 text-center">
+              Great news — there are currently no delayed tasks.
+            </p>
+          ) : (
+            <>
+              {/* Common Issues Chart */}
+              <div className="rounded-xl border border-border bg-cream/30 p-4 space-y-3">
+                <h3 className="text-sm font-heading font-semibold text-charcoal">
+                  Common Delay Issues
+                </h3>
+                <div className="space-y-2.5">
+                  {delayIssues.map((item) => {
+                    const pct = Math.round((item.count / stats.delayed.length) * 100);
+                    return (
+                      <div key={item.reason} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-charcoal">{item.reason}</span>
+                          <span className="text-muted tabular-nums">
+                            {item.count} ({pct}%)
+                          </span>
+                        </div>
+                        <div className="w-full h-2.5 rounded-full bg-white border border-border/60 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-red-500 transition-all duration-500"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Delayed Task List */}
+              <div className="divide-y divide-border/60 rounded-xl border border-border overflow-hidden">
+                {stats.delayed.map((t) => (
+                  <div key={t.task_id} className="p-3.5 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-medium text-charcoal">{t.task_title}</p>
+                      <p className="text-xs text-muted">
+                        {t.pro_title} • Project Officer: {t.assigned_to_name ?? 'Unassigned'} • Due{' '}
+                        {formatDate(t.deadline)}
+                      </p>
+                      {t.overdue_reason && (
+                        <p className="text-[11px] text-red-700 mt-0.5">
+                          <strong>Reason:</strong> {t.overdue_reason}
+                          {t.overdue_remark ? ` — ${t.overdue_remark}` : ''}
+                        </p>
+                      )}
+                    </div>
+                    <span className={`badge ${taskStatusBadgeClass(t.task_status)}`}>
+                      {taskStatusDisplay(t.task_status)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }

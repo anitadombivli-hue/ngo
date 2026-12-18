@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FileSpreadsheet,
   Printer,
@@ -39,7 +39,7 @@ interface ReportConfig {
   label: string;
   adminOnly: boolean;
   icon: typeof BarChart3;
-  filters: ('project_id' | 'status' | 'priority' | 'date_range')[];
+  filters: ('project_id' | 'status' | 'priority' | 'date_range' | 'district' | 'partner')[];
   dateLabel?: string;
 }
 
@@ -49,7 +49,7 @@ const REPORTS: ReportConfig[] = [
     label: 'Project Summary Report',
     adminOnly: false,
     icon: BarChart3,
-    filters: [],
+    filters: ['status', 'district', 'partner'],
   },
   {
     slug: 'task-status',
@@ -63,7 +63,7 @@ const REPORTS: ReportConfig[] = [
     label: 'Completed Project Report',
     adminOnly: false,
     icon: FolderCheck,
-    filters: [],
+    filters: ['district', 'partner'],
   },
   {
     slug: 'priority',
@@ -76,7 +76,7 @@ const REPORTS: ReportConfig[] = [
   {
     slug: 'by-domain',
     label: 'Projects by Domain Report',
-    adminOnly: true,
+    adminOnly: false,
     icon: Layers,
     filters: ['status', 'date_range'],
     dateLabel: 'Project Start Date',
@@ -84,7 +84,7 @@ const REPORTS: ReportConfig[] = [
   {
     slug: 'funders',
     label: 'Funder Report',
-    adminOnly: true,
+    adminOnly: false,
     icon: Building2,
     filters: ['status', 'date_range'],
     dateLabel: 'Project Start Date',
@@ -92,7 +92,7 @@ const REPORTS: ReportConfig[] = [
   {
     slug: 'monthly-activity',
     label: 'Monthly Activity Report',
-    adminOnly: true,
+    adminOnly: false,
     icon: CalendarRange,
     filters: ['date_range'],
     dateLabel: 'Activity Period',
@@ -145,6 +145,12 @@ function humanizeKey(key: string): string {
   return key
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatPartners(val: unknown): string {
+  if (Array.isArray(val)) return val.join(', ') || '—';
+  if (typeof val === 'string' && val.trim()) return val;
+  return '—';
 }
 
 interface VerticalBarGroup {
@@ -392,8 +398,10 @@ function ReportGraphPanel({
 export function ReportsScreen() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'Admin';
+  const isPM = user?.role === 'Project_Manager';
 
-  const visibleReports = REPORTS.filter((r) => !r.adminOnly || isAdmin);
+  // Both Admin and Project Manager now see every report menu
+  const visibleReports = REPORTS.filter((r) => !r.adminOnly || isAdmin || isPM);
   const [activeSlug, setActiveSlug] = useState<ReportSlug>('project-summary');
   const [showGraph, setShowGraph] = useState(false);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
@@ -404,6 +412,8 @@ export function ReportsScreen() {
   const [projectId, setProjectId] = useState('');
   const [status, setStatus] = useState('');
   const [priority, setPriority] = useState('');
+  const [districtFilter, setDistrictFilter] = useState('');
+  const [partnerFilter, setPartnerFilter] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
@@ -441,6 +451,8 @@ export function ReportsScreen() {
     setProjectId('');
     setStatus('');
     setPriority('');
+    setDistrictFilter('');
+    setPartnerFilter('');
     setFromDate('');
     setToDate('');
     setError(null);
@@ -514,6 +526,22 @@ export function ReportsScreen() {
     };
   }, [activeConfig.slug, projectId, status, priority, fromDate, toDate]);
 
+  // Apply client-side District & Partner filters for instant responsiveness
+  const rows = useMemo(() => {
+    const rawRows = data?.rows ?? [];
+    return rawRows.filter((r) => {
+      if (districtFilter.trim()) {
+        const dist = String(r.district ?? '').toLowerCase();
+        if (!dist.includes(districtFilter.trim().toLowerCase())) return false;
+      }
+      if (partnerFilter.trim()) {
+        const partners = formatPartners(r.partner_organisations).toLowerCase();
+        if (!partners.includes(partnerFilter.trim().toLowerCase())) return false;
+      }
+      return true;
+    });
+  }, [data?.rows, districtFilter, partnerFilter]);
+
   // 1. Save as CSV via backend ?format=csv
   const handleExportCsv = async () => {
     setSaveMenuOpen(false);
@@ -560,7 +588,7 @@ export function ReportsScreen() {
       report: activeConfig.label,
       generated_at: data?.generated_at ?? new Date().toISOString(),
       summary: data?.summary ?? {},
-      count: data?.count ?? rows.length,
+      count: rows.length,
       rows,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -571,11 +599,11 @@ export function ReportsScreen() {
     URL.revokeObjectURL(a.href);
   };
 
-  // 4. Save as JPG (renders header, summary KPIs, active graph, and table onto Canvas)
-  const handleExportJpg = () => {
+  // 4. Shared high-res canvas export for both JPG and PNG
+  const handleExportImage = (format: 'jpeg' | 'png') => {
     setSaveMenuOpen(false);
-    const scale = 2; // Retina-sharp output
-    const width = 1120;
+    const scale = 2;
+    const width = 1180;
     const pad = 44;
 
     const kpiHeight = summaryCards.length > 0 ? 96 : 0;
@@ -594,15 +622,12 @@ export function ReportsScreen() {
 
     ctx.scale(scale, scale);
 
-    // Background
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, width, totalHeight);
 
-    // Top Royal Blue accent bar
     ctx.fillStyle = '#001CE8';
     ctx.fillRect(0, 0, width, 8);
 
-    // Header
     ctx.fillStyle = '#1F2937';
     ctx.font = 'bold 22px Inter, system-ui, sans-serif';
     ctx.fillText(`Sevavardhini — ${activeConfig.label}`, pad, 52);
@@ -612,7 +637,7 @@ export function ReportsScreen() {
     const generatedLabel = data?.generated_at
       ? new Date(data.generated_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
       : new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' });
-    ctx.fillText(`Generated: ${generatedLabel}  •  Total Records: ${data?.count ?? rows.length}`, pad, 76);
+    ctx.fillText(`Generated: ${generatedLabel}  •  Total Records: ${rows.length}`, pad, 76);
 
     ctx.strokeStyle = '#E5E7EB';
     ctx.beginPath();
@@ -622,7 +647,6 @@ export function ReportsScreen() {
 
     let cursorY = 116;
 
-    // Summary KPI Cards
     if (summaryCards.length > 0) {
       const visibleCards = summaryCards.slice(0, 5);
       const gap = 14;
@@ -647,7 +671,6 @@ export function ReportsScreen() {
       cursorY += kpiHeight;
     }
 
-    // Optional Vertical Column Graph (when Generate Graph is active)
     if (showGraph && rows.length > 0) {
       const { primaryLabel, secondaryLabel, groups } = buildGraphGroups(activeConfig.slug, rows);
       const visibleGroups = groups.slice(0, 8);
@@ -669,7 +692,6 @@ export function ReportsScreen() {
       const plotH = plotBottom - plotTop;
       const plotW = plotRight - plotLeft;
 
-      // Grid lines & Y-axis ticks
       ctx.font = '11px Inter, system-ui, sans-serif';
       for (let i = 0; i <= 4; i++) {
         const val = step * i;
@@ -686,7 +708,6 @@ export function ReportsScreen() {
       }
       ctx.textAlign = 'left';
 
-      // Vertical bar pairs
       const slotW = plotW / Math.max(1, visibleGroups.length);
       const barW = Math.min(28, slotW * 0.28);
 
@@ -695,15 +716,12 @@ export function ReportsScreen() {
         const h1 = (g.primaryValue / niceMax) * plotH;
         const h2 = (g.secondaryValue / niceMax) * plotH;
 
-        // Primary (grey) bar
         ctx.fillStyle = '#E2E8F0';
         ctx.fillRect(centerX - barW - 3, plotBottom - h1, barW, h1);
 
-        // Secondary (Royal Blue) bar
         ctx.fillStyle = '#001CE8';
         ctx.fillRect(centerX + 3, plotBottom - h2, barW, h2);
 
-        // X-axis label
         ctx.fillStyle = '#4B5563';
         ctx.font = '11px Inter, system-ui, sans-serif';
         ctx.textAlign = 'center';
@@ -712,7 +730,6 @@ export function ReportsScreen() {
       });
       ctx.textAlign = 'left';
 
-      // Bottom legend
       const legendY = cursorY + 266;
       ctx.fillStyle = '#E2E8F0';
       ctx.beginPath();
@@ -733,22 +750,22 @@ export function ReportsScreen() {
       cursorY += graphHeight;
     }
 
-    // Table Preview
     let headers: string[] = [];
     let tableRows: string[][] = [];
 
     if (activeConfig.slug === 'project-summary' || activeConfig.slug === 'completed-projects') {
-      headers = ['Project', 'Domain', 'CSR / Funder', 'Manager', 'Status', 'Completion'];
+      headers = ['Project', 'Domain', 'District', 'Partners', 'Manager', 'Status', 'Completion'];
       tableRows = rows.slice(0, maxRows).map((r) => [
         String(r.pro_title ?? '—'),
         String(r.pro_domain ?? '—'),
-        String(r.pro_funder || 'Not specified'),
+        String(r.district ?? '—'),
+        formatPartners(r.partner_organisations),
         String(r.manager_name ?? '—'),
         String(r.pro_status ?? '—'),
         `${Number(r.completion_percentage ?? 0)}%`,
       ]);
     } else if (activeConfig.slug === 'task-status' || activeConfig.slug === 'priority') {
-      headers = ['Task Title', 'Project', 'Coordinator', 'Priority', 'Status', 'Deadline'];
+      headers = ['Task Title', 'Project', 'Project Officer', 'Priority', 'Status', 'Deadline', 'Delay Reason'];
       tableRows = rows.slice(0, maxRows).map((r) => [
         String(r.task_title ?? '—'),
         String(r.pro_title ?? '—'),
@@ -756,6 +773,7 @@ export function ReportsScreen() {
         String(r.task_priority ?? '—'),
         String(r.task_status ?? '—').replace('_', ' '),
         formatDate(r.deadline),
+        String(r.overdue_reason ?? '—'),
       ]);
     } else if (activeConfig.slug === 'by-domain' || activeConfig.slug === 'funders') {
       headers = [
@@ -787,17 +805,15 @@ export function ReportsScreen() {
     const tableW = width - pad * 2;
     const colW = tableW / headers.length;
 
-    // Table Header
     ctx.fillStyle = '#FAF5EE';
     ctx.fillRect(pad, cursorY, tableW, tableHeaderHeight);
     ctx.fillStyle = '#6B7280';
     ctx.font = 'bold 11px Inter, system-ui, sans-serif';
     headers.forEach((h, i) => {
-      ctx.fillText(h.toUpperCase(), pad + i * colW + 12, cursorY + 25);
+      ctx.fillText(h.toUpperCase(), pad + i * colW + 10, cursorY + 25);
     });
     cursorY += tableHeaderHeight;
 
-    // Table Rows
     if (tableRows.length === 0) {
       ctx.fillStyle = '#6B7280';
       ctx.font = '13px Inter, system-ui, sans-serif';
@@ -817,24 +833,26 @@ export function ReportsScreen() {
         ctx.fillStyle = '#1F2937';
         ctx.font = '12px Inter, system-ui, sans-serif';
         cells.forEach((val, cIdx) => {
-          const clipped = val.length > 22 ? `${val.slice(0, 21)}…` : val;
-          ctx.fillText(clipped, pad + cIdx * colW + 12, cursorY + 23);
+          const clipped = val.length > 18 ? `${val.slice(0, 17)}…` : val;
+          ctx.fillText(clipped, pad + cIdx * colW + 10, cursorY + 23);
         });
         cursorY += rowHeight;
       });
     }
 
+    const mime = format === 'png' ? 'image/png' : 'image/jpeg';
+    const ext = format === 'png' ? 'png' : 'jpg';
     canvas.toBlob(
       (blob) => {
         if (!blob) return;
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `${activeConfig.slug}-report.jpg`;
+        a.download = `${activeConfig.slug}-report.${ext}`;
         a.click();
         URL.revokeObjectURL(a.href);
       },
-      'image/jpeg',
-      0.95,
+      mime,
+      format === 'jpeg' ? 0.95 : undefined,
     );
   };
 
@@ -854,7 +872,9 @@ export function ReportsScreen() {
     return cards;
   })();
 
-  const rows = data?.rows ?? [];
+  const hasActiveFilters = Boolean(
+    projectId || status || priority || districtFilter || partnerFilter || fromDate || toDate,
+  );
 
   return (
     <div className="space-y-6">
@@ -877,7 +897,7 @@ export function ReportsScreen() {
                 })
               : new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' })}
           </div>
-          <div>Total Records: {data?.count ?? rows.length}</div>
+          <div>Total Records: {rows.length}</div>
         </div>
       </div>
 
@@ -886,9 +906,7 @@ export function ReportsScreen() {
         <div>
           <h1 className="text-2xl font-heading font-semibold text-charcoal">Reports</h1>
           <p className="text-sm text-muted">
-            {isAdmin
-              ? 'Organization-wide project, task, priority, domain, funder, and monthly activity reports.'
-              : 'Project summaries, task statuses, completed initiatives, and priority reports for your projects.'}
+            Organization-wide project, task, priority, domain, funder, and monthly activity reports.
           </p>
         </div>
 
@@ -924,7 +942,7 @@ export function ReportsScreen() {
             </button>
 
             {saveMenuOpen && (
-              <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-border bg-white shadow-xl py-1.5 z-30">
+              <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-border bg-white shadow-xl py-1.5 z-30">
                 <button
                   type="button"
                   onClick={handleExportPdf}
@@ -932,20 +950,32 @@ export function ReportsScreen() {
                 >
                   <Printer size={16} className="text-saffron shrink-0" />
                   <div>
-                    <div className="font-medium leading-tight"> Print /Save as PDF</div>
+                    <div className="font-medium leading-tight">Print / Save as PDF</div>
                     <div className="text-[11px] text-muted">Print-ready letterhead layout</div>
                   </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={handleExportJpg}
+                  onClick={() => handleExportImage('jpeg')}
                   className="w-full px-4 py-2.5 text-left text-sm text-charcoal hover:bg-cream/60 flex items-center gap-2.5 cursor-pointer"
                 >
                   <ImageIcon size={16} className="text-[#001CE8] shrink-0" />
                   <div>
-                    <div className="font-medium leading-tight">Save as JPG</div>
-                    <div className="text-[11px] text-muted">High-res image snapshot</div>
+                    <div className="font-medium leading-tight">Download as JPG</div>
+                    <div className="text-[11px] text-muted">Compact image snapshot</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleExportImage('png')}
+                  className="w-full px-4 py-2.5 text-left text-sm text-charcoal hover:bg-cream/60 flex items-center gap-2.5 cursor-pointer"
+                >
+                  <ImageIcon size={16} className="text-indigo-600 shrink-0" />
+                  <div>
+                    <div className="font-medium leading-tight">Download as PNG</div>
+                    <div className="text-[11px] text-muted">Lossless sharp image</div>
                   </div>
                 </button>
 
@@ -1001,7 +1031,7 @@ export function ReportsScreen() {
         })}
       </div>
 
-      {/* Filter Bar (when supported by selected report) */}
+      {/* Filter Bar */}
       {activeConfig.filters.length > 0 && (
         <div className="rounded-2xl border border-border/70 bg-white p-4 flex flex-wrap items-end gap-3 print:hidden">
           {activeConfig.filters.includes('project_id') && (
@@ -1075,6 +1105,36 @@ export function ReportsScreen() {
             </div>
           )}
 
+          {activeConfig.filters.includes('district') && (
+            <div>
+              <label className="block text-[11px] font-semibold uppercase text-muted mb-1">
+                District
+              </label>
+              <input
+                type="text"
+                value={districtFilter}
+                onChange={(e) => setDistrictFilter(e.target.value)}
+                placeholder="Filter district…"
+                className="rounded-xl border border-border bg-white px-3 py-1.5 text-xs text-charcoal w-36"
+              />
+            </div>
+          )}
+
+          {activeConfig.filters.includes('partner') && (
+            <div>
+              <label className="block text-[11px] font-semibold uppercase text-muted mb-1">
+                Partner Org
+              </label>
+              <input
+                type="text"
+                value={partnerFilter}
+                onChange={(e) => setPartnerFilter(e.target.value)}
+                placeholder="Filter partner…"
+                className="rounded-xl border border-border bg-white px-3 py-1.5 text-xs text-charcoal w-40"
+              />
+            </div>
+          )}
+
           {activeConfig.filters.includes('date_range') && (
             <>
               <div>
@@ -1102,13 +1162,15 @@ export function ReportsScreen() {
             </>
           )}
 
-          {(projectId || status || priority || fromDate || toDate) && (
+          {hasActiveFilters && (
             <button
               type="button"
               onClick={() => {
                 setProjectId('');
                 setStatus('');
                 setPriority('');
+                setDistrictFilter('');
+                setPartnerFilter('');
                 setFromDate('');
                 setToDate('');
               }}
@@ -1128,7 +1190,7 @@ export function ReportsScreen() {
         </div>
       )}
 
-      {/* Summary Cards from `data.summary` */}
+      {/* Summary Cards */}
       {!loading && !error && summaryCards.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
           {summaryCards.map((c) => (
@@ -1157,7 +1219,7 @@ export function ReportsScreen() {
             {activeConfig.label}
           </h2>
           <div className="text-xs text-muted">
-            {loading ? 'Loading...' : `${data?.count ?? rows.length} records`}
+            {loading ? 'Loading...' : `${rows.length} records`}
             {data?.generated_at && (
               <span className="ml-2">
                 - Generated {new Date(data.generated_at).toLocaleTimeString('en-IN', { timeStyle: 'short' })}
@@ -1182,12 +1244,13 @@ export function ReportsScreen() {
                   <tr className="border-b border-border/70 bg-cream/20 text-xs uppercase text-muted">
                     <th className="py-3 px-4">Project</th>
                     <th className="py-3 px-4">Domain &amp; Funder</th>
-                    <th className="py-3 px-4">Manager &amp; Coordinators</th>
+                    <th className="py-3 px-4">District</th>
+                    <th className="py-3 px-4">Partners</th>
+                    <th className="py-3 px-4">Manager &amp; Project Officers</th>
                     <th className="py-3 px-4">Timeline</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4">Tasks</th>
                     <th className="py-3 px-4">Completion</th>
-                    <th className="py-3 px-4">Last Updated</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/50">
@@ -1203,8 +1266,14 @@ export function ReportsScreen() {
                             {String(r.pro_domain ?? '—')}
                           </div>
                           <div className="text-muted">
-                            {r.pro_funder ? `CSR: ${String(r.pro_funder)}` : 'Not specified'}
+                            {r.pro_funder ? `CSR: ${String(r.pro_funder)}` : 'CSR: NA'}
                           </div>
+                        </td>
+                        <td className="py-3 px-4 text-xs text-charcoal">
+                          {String(r.district ?? '—')}
+                        </td>
+                        <td className="py-3 px-4 text-xs text-muted">
+                          {formatPartners(r.partner_organisations)}
                         </td>
                         <td className="py-3 px-4 text-xs">
                           <div className="font-medium text-charcoal">
@@ -1212,8 +1281,8 @@ export function ReportsScreen() {
                           </div>
                           <div className="text-muted">
                             {Array.isArray(r.coordinators)
-                              ? r.coordinators.join(', ') || 'No coordinators'
-                              : String(r.coordinators || 'No coordinators')}
+                              ? r.coordinators.join(', ') || 'No project officers'
+                              : String(r.coordinators || 'No project officers')}
                           </div>
                         </td>
                         <td className="py-3 px-4 text-xs text-muted">
@@ -1246,9 +1315,6 @@ export function ReportsScreen() {
                             <span className="text-xs font-semibold text-charcoal">{pct}%</span>
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-xs text-muted">
-                          {formatDate(r.last_updated)}
-                        </td>
                       </tr>
                     );
                   })}
@@ -1263,11 +1329,12 @@ export function ReportsScreen() {
                   <tr className="border-b border-border/70 bg-cream/20 text-xs uppercase text-muted">
                     <th className="py-3 px-4">Task Title</th>
                     <th className="py-3 px-4">Project</th>
-                    <th className="py-3 px-4">Assigned Coordinator</th>
+                    <th className="py-3 px-4">Assigned Project Officer</th>
                     <th className="py-3 px-4">Priority</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4">Deadline</th>
                     <th className="py-3 px-4">Overdue</th>
+                    <th className="py-3 px-4">Delay Reason</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/50">
@@ -1309,6 +1376,9 @@ export function ReportsScreen() {
                           ) : (
                             <span className="text-muted">On track</span>
                           )}
+                        </td>
+                        <td className="py-3 px-4 text-xs text-muted">
+                          {r.overdue_reason ? String(r.overdue_reason) : '—'}
                         </td>
                       </tr>
                     );

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, Search, ListTodo, Pencil, Trash2, Check, ChevronDown } from 'lucide-react';
+import { Plus, Search, ListTodo, Pencil, Trash2, Check, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../auth';
 import { api, ApiRequestError } from '../api';
 import { usePortfolio } from '../usePortfolio';
@@ -8,6 +8,7 @@ import { confirm } from '../components/Confirm';
 import { InlineLoader, ErrorState, EmptyState, Spinner } from '../components/Feedback';
 import { TaskFormModal } from '../components/TaskFormModal';
 import { TaskRemarks } from '../components/TaskRemarks';
+import { Modal } from '../components/Modal';
 import {
   taskStatusBadgeClass,
   taskStatusDisplay,
@@ -18,6 +19,22 @@ import type { Task, TaskStatus, TaskPriority } from '../types';
 
 const STATUS_FILTERS: ('All' | TaskStatus)[] = ['All', 'Pending', 'In_Progress', 'Completed'];
 const PRIORITY_FILTERS: ('All' | TaskPriority)[] = ['All', 'Low', 'Medium', 'High'];
+
+const OVERDUE_REASONS = [
+  'Field / Weather Delay',
+  'Stakeholder / Partner Delay',
+  'Budget / Resource Constraint',
+  'Dependency on Another Task',
+  'Scope Change',
+  'Staffing / Availability',
+  'Other',
+];
+
+function isTaskOverdue(t: Task): boolean {
+  if (!t.deadline || t.task_status === 'Completed') return false;
+  const due = new Date(t.deadline + (t.deadline.length === 10 ? 'T23:59:59' : ''));
+  return !Number.isNaN(due.getTime()) && due.getTime() < Date.now();
+}
 
 export function TasksScreen() {
   const { user } = useAuth();
@@ -34,6 +51,12 @@ export function TasksScreen() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
   const [toggling, setToggling] = useState<number | null>(null);
+
+  // Overdue update modal (shown when a Project Officer updates an overdue task)
+  const [overdueTarget, setOverdueTarget] = useState<{ task: Task; nextStatus: TaskStatus } | null>(null);
+  const [overdueReason, setOverdueReason] = useState('');
+  const [overdueRemark, setOverdueRemark] = useState('');
+  const [savingOverdue, setSavingOverdue] = useState(false);
 
   const filtered = useMemo(() => {
     return tasks.filter((t) => {
@@ -55,6 +78,15 @@ export function TasksScreen() {
   async function cycleStatus(task: Task) {
     const next: TaskStatus =
       task.task_status === 'Pending' ? 'In_Progress' : task.task_status === 'In_Progress' ? 'Completed' : 'Pending';
+
+    const isOfficer = user?.role === 'Coordinator';
+    if (isOfficer && isTaskOverdue(task)) {
+      setOverdueTarget({ task, nextStatus: next });
+      setOverdueReason(task.overdue_reason ?? '');
+      setOverdueRemark(task.overdue_remark ?? '');
+      return;
+    }
+
     setToggling(task.task_id);
     try {
       await api.tasks.updateStatus(task.task_id, next);
@@ -64,6 +96,32 @@ export function TasksScreen() {
       notify(err instanceof ApiRequestError ? err.message : 'Cannot reach the server, please try again', 'error');
     } finally {
       setToggling(null);
+    }
+  }
+
+  async function submitOverdueUpdate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!overdueTarget) return;
+    if (!overdueReason.trim()) {
+      notify('Please select a reason for the delay.', 'error');
+      return;
+    }
+    setSavingOverdue(true);
+    try {
+      await api.tasks.updateStatus(overdueTarget.task.task_id, overdueTarget.nextStatus, {
+        overdue_reason: overdueReason,
+        overdue_remark: overdueRemark.trim(),
+      });
+      // Also log to task remarks so it's preserved in remark history
+      const logText = `[Delayed - ${overdueReason}]${overdueRemark.trim() ? ` ${overdueRemark.trim()}` : ''}`;
+      await api.tasks.addRemark(overdueTarget.task.task_id, logText).catch(() => {});
+      await reload();
+      notify(`Task marked ${taskStatusDisplay(overdueTarget.nextStatus)} with delay reason.`);
+      setOverdueTarget(null);
+    } catch (err) {
+      notify(err instanceof ApiRequestError ? err.message : 'Cannot reach the server, please try again', 'error');
+    } finally {
+      setSavingOverdue(false);
     }
   }
 
@@ -172,9 +230,10 @@ export function TasksScreen() {
         <div className="card divide-y divide-border/60 overflow-hidden">
           {filtered.map((t) => {
             const isCompleted = t.task_status === 'Completed';
-            const isCoord = user?.role === 'Coordinator';
-            const canToggle = canManage || (isCoord && t.task_assigned_to === user?.user_id);
-            const showRemarks = isCoord && t.task_assigned_to === user?.user_id;
+            const overdue = isTaskOverdue(t);
+            const isOfficer = user?.role === 'Coordinator';
+            const canToggle = canManage || (isOfficer && t.task_assigned_to === user?.user_id);
+            const showRemarks = isOfficer && t.task_assigned_to === user?.user_id;
             const busy = toggling === t.task_id;
             return (
               <div
@@ -219,6 +278,11 @@ export function TasksScreen() {
                         {t.task_title}
                       </h4>
                       <span className={`badge ${priorityBadgeClass(t.task_priority)}`}>{t.task_priority}</span>
+                      {overdue && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-100 text-red-700">
+                          <AlertTriangle size={11} /> Overdue
+                        </span>
+                      )}
                     </div>
                     {t.task_description && (
                       <p className="text-xs text-muted mb-1.5 line-clamp-1">{t.task_description}</p>
@@ -226,10 +290,16 @@ export function TasksScreen() {
                     <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
                       <span className="font-medium text-charcoal">{t.pro_title}</span>
                       <span>•</span>
-                      <span>Assignee: {t.assigned_to_name ?? 'Unassigned'}</span>
+                      <span>Project Officer: {t.assigned_to_name ?? 'Unassigned'}</span>
                       <span>•</span>
                       <span>Due {formatDate(t.deadline)}</span>
                     </div>
+                    {t.overdue_reason && (
+                      <p className="text-[11px] text-red-700 mt-1">
+                        <strong>Delay Reason:</strong> {t.overdue_reason}
+                        {t.overdue_remark ? ` — ${t.overdue_remark}` : ''}
+                      </p>
+                    )}
                     {showRemarks && <TaskRemarks task={t} />}
                   </div>
                 </div>
@@ -266,6 +336,67 @@ export function TasksScreen() {
       )}
 
       <TaskFormModal open={formOpen} onClose={() => setFormOpen(false)} editing={editing} />
+
+      {/* Overdue Task Reason Modal (Project Officers) */}
+      <Modal
+        open={!!overdueTarget}
+        onClose={() => setOverdueTarget(null)}
+        title="Update Overdue Task"
+        size="sm"
+      >
+        {overdueTarget && (
+          <form onSubmit={submitOverdueUpdate} className="space-y-4">
+            <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-800">
+              <p className="font-semibold">{overdueTarget.task.task_title}</p>
+              <p className="mt-0.5">
+                Updating to <strong>{taskStatusDisplay(overdueTarget.nextStatus)}</strong> (past due{' '}
+                {formatDate(overdueTarget.task.deadline)}). Please provide a reason for the delay.
+              </p>
+            </div>
+
+            <div>
+              <label className="field-label">Reason for Delay *</label>
+              <select
+                className="field-select"
+                value={overdueReason}
+                onChange={(e) => setOverdueReason(e.target.value)}
+                required
+              >
+                <option value="">Select a reason…</option>
+                {OVERDUE_REASONS.map((reason) => (
+                  <option key={reason} value={reason}>
+                    {reason}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="field-label">Remark (Optional)</label>
+              <textarea
+                className="field-input min-h-[84px] resize-y"
+                placeholder="Add context or next steps…"
+                value={overdueRemark}
+                onChange={(e) => setOverdueRemark(e.target.value)}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setOverdueTarget(null)}
+                className="btn-secondary"
+              >
+                Cancel
+              </button>
+              <button type="submit" disabled={savingOverdue} className="btn-primary">
+                {savingOverdue ? <Spinner size={16} className="border-white border-t-transparent" /> : null}
+                Save Update
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }

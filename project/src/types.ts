@@ -26,6 +26,10 @@ export interface Project {
   pro_managed_by: number;
   manager_name: string;
   coordinators: Coordinator[];
+  // New fields for Wave 2
+  district?: string | null;
+  partner_organisations?: string[];
+  extra_details?: string | null;
 }
 
 export interface ProjectInput {
@@ -38,6 +42,10 @@ export interface ProjectInput {
   end_date?: string;
   pro_managed_by?: number;
   coordinator_ids?: number[];
+  // New fields for Wave 2
+  district?: string;
+  partner_organisations?: string[];
+  extra_details?: string;
 }
 
 export type TaskStatus = 'Pending' | 'In_Progress' | 'Completed';
@@ -54,6 +62,9 @@ export interface Task {
   task_status: TaskStatus;
   task_priority: TaskPriority;
   deadline: string | null;
+  // New optional fields for Wave 3 (overdue tracking)
+  overdue_reason?: string | null;
+  overdue_remark?: string | null;
 }
 
 export interface TaskInput {
@@ -64,6 +75,8 @@ export interface TaskInput {
   task_priority?: TaskPriority;
   deadline?: string | null;
   task_status?: TaskStatus;
+  overdue_reason?: string;
+  overdue_remark?: string;
 }
 
 export interface TaskRemark {

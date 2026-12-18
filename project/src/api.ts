@@ -60,9 +60,7 @@ export function setOnUnauthorized(fn: () => void): void {
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   body?: unknown;
-  // When true, do not send Authorization header (used by login).
   noAuth?: boolean;
-  // When true, a 401 is not treated as session-expiry (used by /auth/me restore).
   tolerate401?: boolean;
   query?: Record<string, string | number | undefined>;
 }
@@ -171,7 +169,7 @@ export const api = {
   },
 
   projects: {
-    list(params?: { status?: string; q?: string }): Promise<{ success: boolean; projects: Project[] }> {
+    list(params?: { status?: string; q?: string; partner?: string }): Promise<{ success: boolean; projects: Project[] }> {
       return request('/api/projects', { query: params });
     },
     get(id: number | string): Promise<{ success: boolean; project: Project }> {
@@ -222,8 +220,15 @@ export const api = {
     update(id: number | string, input: TaskInput): Promise<{ success: boolean; task: Task }> {
       return request(`/api/tasks/${id}`, { method: 'PATCH', body: input });
     },
-    updateStatus(id: number | string, task_status: string): Promise<{ success: boolean; task: Task }> {
-      return request(`/api/tasks/${id}/status`, { method: 'PATCH', body: { task_status } });
+    updateStatus(
+      id: number | string,
+      task_status: string,
+      extra?: { overdue_reason?: string; overdue_remark?: string },
+    ): Promise<{ success: boolean; task: Task }> {
+      return request(`/api/tasks/${id}/status`, {
+        method: 'PATCH',
+        body: { task_status, ...(extra ?? {}) },
+      });
     },
     remove(id: number | string): Promise<MessageResponse> {
       return request(`/api/tasks/${id}`, { method: 'DELETE' });

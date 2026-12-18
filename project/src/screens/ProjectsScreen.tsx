@@ -1,5 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Plus, Search, FolderKanban, ArrowLeft, Pencil, Archive, Trash2, Users2 } from 'lucide-react';
+import {
+  Plus,
+  Search,
+  FolderKanban,
+  ArrowLeft,
+  Pencil,
+  Archive,
+  Users2,
+  MapPin,
+  Building2,
+} from 'lucide-react';
 import { useAuth } from '../auth';
 import { api, ApiRequestError } from '../api';
 import { usePortfolio, progressForProject } from '../usePortfolio';
@@ -12,7 +22,6 @@ import { projectStatusBadgeClass, formatDate, durationDays } from '../lib/format
 import type { Project, ProjectStatus } from '../types';
 
 const STATUS_FILTERS: ('All' | ProjectStatus)[] = ['All', 'Ongoing', 'Planning', 'Completed'];
-
 const STATUS_ORDER: Record<ProjectStatus, number> = { Ongoing: 0, Planning: 1, Completed: 2 };
 
 export function ProjectsScreen() {
@@ -20,32 +29,58 @@ export function ProjectsScreen() {
   const { notify } = useToast();
   const { projects, tasks, loading, error, reload } = usePortfolio();
   const isAdmin = user?.role === 'Admin';
+  const isPM = user?.role === 'Project_Manager';
+  const canCreate = isAdmin || isPM;
 
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | ProjectStatus>('All');
+  const [partnerFilter, setPartnerFilter] = useState('All');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Project | null>(null);
   const [detail, setDetail] = useState<Project | null>(null);
 
-const filtered = useMemo(() => {
-  const list = projects.filter((p) => {
-    if (statusFilter !== 'All' && p.pro_status !== statusFilter) return false;
-    if (query.trim()) {
-      const q = query.toLowerCase();
-      return (
-        p.pro_title.toLowerCase().includes(q) ||
-        p.pro_description.toLowerCase().includes(q) ||
-        p.pro_domain.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
-  return list.sort((a, b) => {
-    const byStatus = (STATUS_ORDER[a.pro_status] ?? 99) - (STATUS_ORDER[b.pro_status] ?? 99);
-    if (byStatus !== 0) return byStatus;
-    return a.pro_title.localeCompare(b.pro_title);
-  });
-}, [projects, statusFilter, query]);
+  // Build unique partner filter options from all loaded projects
+  const partnerOptions = useMemo(() => {
+    const set = new Set<string>();
+    projects.forEach((p) => {
+      (p.partner_organisations ?? []).forEach((partner) => {
+        if (partner.trim()) set.add(partner.trim());
+      });
+    });
+    return ['All', ...Array.from(set).sort((a, b) => a.localeCompare(b))];
+  }, [projects]);
+
+  const filtered = useMemo(() => {
+    const list = projects.filter((p) => {
+      if (statusFilter !== 'All' && p.pro_status !== statusFilter) return false;
+      if (
+        partnerFilter !== 'All' &&
+        !(p.partner_organisations ?? []).includes(partnerFilter)
+      ) {
+        return false;
+      }
+      if (query.trim()) {
+        const q = query.toLowerCase();
+        const partnerMatch = (p.partner_organisations ?? []).some((partner) =>
+          partner.toLowerCase().includes(q),
+        );
+        return (
+          p.pro_title.toLowerCase().includes(q) ||
+          p.pro_description.toLowerCase().includes(q) ||
+          p.pro_domain.toLowerCase().includes(q) ||
+          (p.district ?? '').toLowerCase().includes(q) ||
+          (p.pro_funder ?? '').toLowerCase().includes(q) ||
+          partnerMatch
+        );
+      }
+      return true;
+    });
+    return list.sort((a, b) => {
+      const byStatus = (STATUS_ORDER[a.pro_status] ?? 99) - (STATUS_ORDER[b.pro_status] ?? 99);
+      if (byStatus !== 0) return byStatus;
+      return a.pro_title.localeCompare(b.pro_title);
+    });
+  }, [projects, statusFilter, partnerFilter, query]);
 
   async function handleArchive(p: Project) {
     const ok = await confirm({
@@ -81,10 +116,14 @@ const filtered = useMemo(() => {
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/70">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-heading font-semibold text-charcoal">Projects Directory</h1>
-          <p className="text-sm text-muted mt-0.5">Explore projects, delivery progress, and assignments.</p>
+          <h1 className="text-2xl sm:text-3xl font-heading font-semibold text-charcoal">
+            Projects Directory
+          </h1>
+          <p className="text-sm text-muted mt-0.5">
+            Explore projects, partner organisations, districts, delivery progress, and assignments.
+          </p>
         </div>
-        {isAdmin && (
+        {canCreate && (
           <button type="button" onClick={openCreate} className="btn-primary self-start sm:self-auto">
             <Plus size={18} /> New Project
           </button>
@@ -92,32 +131,48 @@ const filtered = useMemo(() => {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col lg:flex-row gap-3">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search projects…"
+            placeholder="Search projects, partners, districts, or CSR…"
             className="field-input pl-9"
           />
         </div>
-        <div className="flex items-center gap-2 overflow-x-auto">
-          {STATUS_FILTERS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setStatusFilter(s)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                statusFilter === s
-                  ? 'bg-charcoal text-white'
-                  : 'bg-white text-muted border border-border'
-              }`}
-            >
-              {s}
-            </button>
-          ))}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={partnerFilter}
+            onChange={(e) => setPartnerFilter(e.target.value)}
+            className="field-select py-1.5 text-xs min-w-[170px]"
+            aria-label="Filter by partner organisation"
+          >
+            {partnerOptions.map((partner) => (
+              <option key={partner} value={partner}>
+                {partner === 'All' ? 'All Partners' : partner}
+              </option>
+            ))}
+          </select>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto">
+            {STATUS_FILTERS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setStatusFilter(s)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  statusFilter === s
+                    ? 'bg-charcoal text-white'
+                    : 'bg-white text-muted border border-border'
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -137,20 +192,37 @@ const filtered = useMemo(() => {
                   <div className="flex items-start justify-between gap-2 mb-3">
                     <span className={`badge ${projectStatusBadgeClass(p.pro_status)}`}>{p.pro_status}</span>
                     <span className="text-xs text-muted text-right">
-  {p.pro_funder?.trim() ? `CSR: ${p.pro_funder}` : 'CSR: ___'}
-</span>
+                      {p.pro_funder?.trim() ? `CSR: ${p.pro_funder}` : 'CSR: NA'}
+                    </span>
                   </div>
                   <h3 className="text-xl font-heading font-semibold text-charcoal mb-2">{p.pro_title}</h3>
                   <p className="text-xs text-muted leading-relaxed mb-4 line-clamp-3">{p.pro_description}</p>
+
                   <div className="space-y-2 text-xs text-muted mb-4">
                     <div className="flex items-center gap-1.5">
                       <span className="text-saffron"><Users2 size={14} /></span>
-                      <span>Lead: <strong className="text-charcoal">{p.manager_name}</strong></span>
+                      <span>
+                        Lead: <strong className="text-charcoal">{p.manager_name}</strong>
+                      </span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="text-saffron"><FolderKanban size={14} /></span>
-                      <span>Coordinators: {p.coordinators?.length ?? 0}</span>
+                      <span>Project Officers: {p.coordinators?.length ?? 0}</span>
                     </div>
+                    {p.district && (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-saffron"><MapPin size={14} /></span>
+                        <span>District: <strong className="text-charcoal">{p.district}</strong></span>
+                      </div>
+                    )}
+                    {p.partner_organisations && p.partner_organisations.length > 0 && (
+                      <div className="flex items-start gap-1.5">
+                        <span className="text-[#001CE8] mt-0.5"><Building2 size={14} /></span>
+                        <span className="line-clamp-2">
+                          Partners: <strong className="text-charcoal">{p.partner_organisations.join(', ')}</strong>
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -178,7 +250,7 @@ const filtered = useMemo(() => {
                       View details →
                     </button>
                     <div className="ml-auto flex items-center gap-1">
-                      {(isAdmin || user?.role === 'Project_Manager') && (
+                      {(isAdmin || isPM) && (
                         <button
                           type="button"
                           onClick={() => openEdit(p)}
@@ -233,7 +305,7 @@ function ProjectDetailModal({
   const { tasks } = usePortfolio();
   if (!project) return null;
   const pct = progressForProject(project.pro_id, tasks);
-  const canEdit = user?.role === 'Admin' || (user?.role === 'Project_Manager' && project.pro_managed_by === user.user_id);
+  const canEdit = user?.role === 'Admin' || user?.role === 'Project_Manager';
 
   return (
     <Modal open={!!project} onClose={onClose} title={project.pro_title} size="lg">
@@ -241,9 +313,21 @@ function ProjectDetailModal({
         <div className="flex items-center gap-2 flex-wrap">
           <span className={`badge ${projectStatusBadgeClass(project.pro_status)}`}>{project.pro_status}</span>
           <span className="text-xs text-muted">{project.pro_domain}</span>
+          {project.district && (
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-cream border border-border text-charcoal">
+              {project.district}
+            </span>
+          )}
         </div>
 
         <p className="text-sm text-muted leading-relaxed">{project.pro_description}</p>
+
+        {project.extra_details && (
+          <div className="rounded-xl bg-cream/40 border border-border/70 p-3.5 text-sm text-charcoal">
+            <p className="text-[11px] uppercase font-semibold text-muted mb-1">Extra Details</p>
+            <p className="whitespace-pre-wrap">{project.extra_details}</p>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <div className="card p-4">
@@ -270,18 +354,37 @@ function ProjectDetailModal({
           </div>
         </div>
 
+        {project.partner_organisations && project.partner_organisations.length > 0 && (
+          <div>
+            <p className="text-xs text-muted mb-2">Partner Organisations</p>
+            <div className="flex flex-wrap gap-2">
+              {project.partner_organisations.map((partner) => (
+                <span
+                  key={partner}
+                  className="px-3 py-1.5 rounded-lg bg-[#001CE8]/5 border border-[#001CE8]/20 text-xs font-medium text-[#001CE8]"
+                >
+                  {partner}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div>
-          <p className="text-xs text-muted mb-2">Coordinators</p>
+          <p className="text-xs text-muted mb-2">Project Officers</p>
           {project.coordinators && project.coordinators.length > 0 ? (
             <div className="flex flex-wrap gap-2">
               {project.coordinators.map((c) => (
-                <span key={c.user_id} className="px-3 py-1.5 rounded-lg bg-cream border border-border text-xs font-medium text-charcoal">
+                <span
+                  key={c.user_id}
+                  className="px-3 py-1.5 rounded-lg bg-cream border border-border text-xs font-medium text-charcoal"
+                >
                   {c.user_name}
                 </span>
               ))}
             </div>
           ) : (
-            <p className="text-sm text-muted">No coordinators assigned.</p>
+            <p className="text-sm text-muted">No project officers assigned.</p>
           )}
         </div>
 
