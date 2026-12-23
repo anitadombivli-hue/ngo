@@ -394,7 +394,15 @@ function ReportGraphPanel({
     </div>
   );
 }
-
+function loadLogoImage(): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = '/Sevavardhini_Logo.svg';
+  });
+}
 export function ReportsScreen() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'Admin';
@@ -599,8 +607,10 @@ export function ReportsScreen() {
   };
 
   // 4. Shared high-res canvas export for both JPG and PNG
-  const handleExportImage = (format: 'jpeg' | 'png') => {
+  const handleExportImage = async (format: 'jpeg' | 'png') => {
     setSaveMenuOpen(false);
+    const logoImg = await loadLogoImage();
+
     const scale = 2;
     const width = 1180;
     const pad = 44;
@@ -627,16 +637,29 @@ export function ReportsScreen() {
     ctx.fillStyle = '#001CE8';
     ctx.fillRect(0, 0, width, 8);
 
+    // Draw Sevavardhini logo on the left-hand side of the header
+    let textX = pad;
+    if (logoImg) {
+      const targetH = 48;
+      const ratio =
+        logoImg.naturalWidth && logoImg.naturalHeight
+          ? logoImg.naturalWidth / logoImg.naturalHeight
+          : 1;
+      const targetW = Math.min(120, targetH * ratio);
+      ctx.drawImage(logoImg, pad, 28, targetW, targetH);
+      textX = pad + targetW + 16;
+    }
+
     ctx.fillStyle = '#1F2937';
     ctx.font = 'bold 22px Inter, system-ui, sans-serif';
-    ctx.fillText(`Sevavardhini — ${activeConfig.label}`, pad, 52);
+    ctx.fillText(`Sevavardhini — ${activeConfig.label}`, textX, 52);
 
     ctx.fillStyle = '#6B7280';
     ctx.font = '13px Inter, system-ui, sans-serif';
     const generatedLabel = data?.generated_at
       ? new Date(data.generated_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
       : new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' });
-    ctx.fillText(`Generated: ${generatedLabel}  •  Total Records: ${rows.length}`, pad, 76);
+    ctx.fillText(`Generated: ${generatedLabel}  •  Total Records: ${rows.length}`, textX, 76);
 
     ctx.strokeStyle = '#E5E7EB';
     ctx.beginPath();
