@@ -134,3 +134,8 @@ html.dark textarea {
   border-color: #334155 !important;
   color: #f8fafc !important;
 }
+/* Keep active floating sidebar icon highlight white in dark mode */
+html.dark aside nav button.bg-white {
+  background-color: #ffffff !important;
+  color: #001CE8 !important;
+}
