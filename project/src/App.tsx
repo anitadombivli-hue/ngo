@@ -10,10 +10,11 @@ import { ProjectsScreen } from './screens/ProjectsScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
 import { TasksScreen } from './screens/TasksScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
+import { SettingsScreen } from './screens/SettingsScreen';
 import { PasswordScreen } from './screens/PasswordScreen';
 
 function Workspace() {
-  const { user, loading } = useAuth();
+  const { user, loading, logout } = useAuth();
   const [view, setView] = useState<View>('dashboard');
 
  useEffect(() => {
@@ -33,6 +34,13 @@ function Workspace() {
       {activeView === 'tasks' && <TasksScreen />}
       {activeView === 'progress' && <ProgressScreen />}
       {activeView === 'reports' && <ReportsScreen />}
+      {activeView === 'settings' && (
+     <SettingsScreen
+       onChangePassword={() => setView('password')}
+       onSignOut={logout}
+     />
+   )}
+   {activeView === 'password' && <PasswordScreen />}
       {activeView === 'password' && <PasswordScreen />}
     </AppShell>
   );
