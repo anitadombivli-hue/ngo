@@ -5,7 +5,7 @@ import {
   ListTodo,
   TrendingUp,
   FileBarChart2,
-  KeyRound,
+  Settings,
   LogOut,
   Menu,
   X,
@@ -15,6 +15,7 @@ import { useAuth } from '../auth';
 import { OrgLogo } from '../components/OrgLogo';
 import { roleBadgeClass, roleLabel } from '../lib/format';
 import type { Role } from '../types';
+import { SettingsScreen } from './SettingsScreen';
 
 export type View =
   | 'dashboard'
@@ -22,6 +23,7 @@ export type View =
   | 'tasks'
   | 'progress'
   | 'reports'
+  | 'settings'
   | 'password';
 
 interface NavItem {
@@ -37,7 +39,7 @@ const NAV: NavItem[] = [
   { id: 'tasks', label: 'Tasks', icon: ListTodo, roles: ['Admin', 'Project_Manager', 'Coordinator'] },
   { id: 'progress', label: 'Progress', icon: TrendingUp, roles: ['Admin', 'Project_Manager'] },
   { id: 'reports', label: 'Reports', icon: FileBarChart2, roles: ['Admin', 'Project_Manager'] },
-  { id: 'password', label: 'Change Password', icon: KeyRound, roles: ['Admin', 'Project_Manager', 'Coordinator'] },
+  { id: 'settings', label: 'Settings', icon: Settings, roles: ['Admin', 'Project_Manager', 'Coordinator'] },
 ];
 
 interface ShellProps {
