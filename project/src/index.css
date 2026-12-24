@@ -2,9 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* =========================================================
-   1. Hide Google Translate banner & tooltip
-   ========================================================= */
+/* Hide Google Translate banner & tooltip */
 .goog-te-banner-frame,
 iframe.VIpgJd-ZVi9od-ORHb-OEVmcd,
 .VIpgJd-ZVi9od-ORHb-OEVmcd,
@@ -24,9 +22,7 @@ html {
   margin-top: 0 !important;
 }
 
-/* =========================================================
-   2. Keep footer pinned to the bottom (no void underneath)
-   ========================================================= */
+/* Keep footer pinned to the bottom */
 .inner-white-viewport {
   display: flex;
   flex-direction: column;
@@ -36,137 +32,12 @@ html {
   margin-top: auto;
 }
 
-/* =========================================================
-   3. Clean Admin / Role badge pill (Light & Dark)
-   ========================================================= */
+/* Clean pill style for the Admin / Role badge */
 header .badge {
   border: none !important;
   border-radius: 9999px !important;
   padding: 0.25rem 0.75rem !important;
   font-weight: 600 !important;
-}
-html:not(.dark) header .badge {
   background-color: #fef3c7 !important;
   color: #92400e !important;
-}
-html.dark header .badge {
-  background-color: rgba(251, 191, 36, 0.16) !important;
-  color: #fcd34d !important;
-}
-
-/* =========================================================
-   4. Dark Mode — Microsoft Teams charcoal palette
-   ========================================================= */
-html.dark body,
-html.dark .outer-golden-frame {
-  background-color: #141414 !important;
-  color: #f5f5f5;
-}
-html.dark .inner-white-viewport {
-  background-color: #1f1f1f !important;
-  border-color: #333333 !important;
-}
-
-/* Cards, header, footer, sections & sidebars */
-html.dark header,
-html.dark footer,
-html.dark .card,
-html.dark section,
-html.dark aside {
-  background-color: #242424 !important;
-  border-color: #383838 !important;
-  color: #f5f5f5 !important;
-}
-
-/* Inner surfaces (fixes completed task grey washout & light panels) */
-html.dark .bg-white:not(button):not(.badge),
-html.dark .bg-white\/60,
-html.dark .bg-white\/70,
-html.dark .bg-white\/80,
-html.dark .bg-cream:not(button),
-html.dark .bg-cream\/40,
-html.dark .bg-cream\/25,
-html.dark .bg-cream\/50,
-html.dark .bg-gray-50,
-html.dark .bg-slate-50,
-html.dark .bg-neutral-50,
-html.dark .bg-zinc-50,
-html.dark .bg-gray-100,
-html.dark .bg-slate-100 {
-  background-color: #292929 !important;
-}
-
-/* Remove harsh outline boxes on badges (Ongoing, Planning, Completed, High, etc.) */
-html.dark .badge,
-html.dark span[class*="border"][class*="rounded"] {
-  border: none !important;
-  border-color: transparent !important;
-  border-radius: 9999px !important;
-  padding-left: 0.625rem !important;
-  padding-right: 0.625rem !important;
-}
-
-/* Subtle borders for cards/dividers */
-html.dark .border-border,
-html.dark .border-border\/60,
-html.dark .border-border\/70,
-html.dark .border-border\/80 {
-  border-color: #383838 !important;
-}
-
-/* Typography */
-html.dark .text-charcoal {
-  color: #f5f5f5 !important;
-}
-html.dark .text-muted {
-  color: #a6a6a6 !important;
-}
-
-/* Inputs & dropdowns */
-html.dark input,
-html.dark select,
-html.dark textarea {
-  background-color: #1a1a1a !important;
-  border: 1px solid #424242 !important;
-  color: #f5f5f5 !important;
-}
-html.dark input::placeholder,
-html.dark textarea::placeholder {
-  color: #8a8a8a !important;
-}
-
-/* Red error alert box on Login screen */
-html.dark .bg-red-50,
-html.dark .bg-red-100 {
-  background-color: #3b1c1c !important;
-  border-color: #7f2d2d !important;
-  color: #fca5a5 !important;
-}
-
-/* Inactive tab buttons (Reports, Tasks filters, Projects filters) */
-html.dark button.bg-white,
-html.dark button.bg-cream,
-html.dark button.bg-gray-100,
-html.dark button.bg-slate-100 {
-  background-color: #2b2b2b !important;
-  border-color: #3d3d3d !important;
-  color: #d4d4d4 !important;
-}
-html.dark button.bg-white:hover,
-html.dark button.bg-cream:hover {
-  background-color: #363636 !important;
-  color: #ffffff !important;
-}
-
-/* Keep active floating sidebar icon highlight white */
-html.dark aside nav button.bg-white {
-  background-color: #ffffff !important;
-  color: #001CE8 !important;
-}
-
-/* Fix blue text buttons like "Generate Graph" on dark bg */
-html.dark .text-blue-600,
-html.dark .text-blue-700,
-html.dark .text-indigo-600 {
-  color: #93c5fd !important;
 }
