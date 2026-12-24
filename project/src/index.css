@@ -1,139 +1,66 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-@layer base {
-  html {
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
-  body {
-    @apply bg-cream text-charcoal font-body antialiased;
-    margin: 0;
-  }
-  ::selection {
-    @apply bg-golden text-charcoal;
-  }
-}
-
-@layer components {
-  .outer-golden-frame {
-    @apply min-h-screen bg-cream p-0 sm:p-3 md:p-5;
-  }
-  .inner-white-viewport {
-    @apply bg-white min-h-screen sm:min-h-[calc(100vh-2.5rem)] sm:rounded-3xl border border-golden/40 shadow-2xl flex flex-col overflow-hidden;
-  }
-
-  .btn-primary {
-    @apply px-4 py-2.5 rounded-xl bg-saffron hover:bg-saffronDark active:scale-[0.99] text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed;
-  }
-  .btn-secondary {
-    @apply px-4 py-2.5 rounded-xl bg-cream hover:bg-white text-charcoal border border-border font-medium text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed;
-  }
-  .btn-danger {
-    @apply px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-medium text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed;
-  }
-  .btn-ghost {
-    @apply px-3 py-1.5 rounded-lg text-sm font-medium text-muted hover:text-charcoal hover:bg-white/80 transition-all cursor-pointer;
-  }
-
-  .field-label {
-    @apply block text-sm font-medium text-muted mb-1.5;
-  }
-  .field-input {
-    @apply w-full px-4 py-3 bg-inputbg border border-border rounded-xl text-charcoal text-sm focus:border-saffron focus:bg-white focus:outline-none transition-colors;
-  }
-  .field-select {
-    @apply w-full px-4 py-3 bg-inputbg border border-border rounded-xl text-charcoal text-sm focus:border-saffron focus:bg-white focus:outline-none transition-colors;
-  }
-  .field-error {
-    @apply text-xs text-red-600 mt-1;
-  }
-
-  .card {
-    @apply bg-white rounded-2xl border border-border shadow-sm;
-  }
-  .card-hover {
-    @apply card hover:shadow-md transition-shadow;
-  }
-
-  .pill-tab {
-    @apply px-5 py-2 text-sm font-medium rounded-lg capitalize transition-all cursor-pointer;
-  }
-  .pill-tab-active {
-    @apply bg-saffron text-white shadow-sm font-semibold;
-  }
-  .pill-tab-inactive {
-    @apply text-muted hover:text-charcoal hover:bg-white/80;
-  }
-
-  .badge {
-    @apply px-2.5 py-1 rounded-full text-xs font-semibold;
-  }
-}
-
-@layer utilities {
-  .animate-fade-in {
-    animation: fade-in 0.35s ease-out;
-  }
-  .animate-slide-up {
-    animation: slide-up 0.4s ease-out;
-  }
-  .animate-scale-in {
-    animation: scale-in 0.25s ease-out;
-  }
-  .scrollbar-thin {
-    scrollbar-width: thin;
-  }
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    @apply bg-border rounded-full;
-  }
-}
-/* Hide Google Translate top bar */
-.goog-te-banner-frame,
-.skiptranslate > iframe,
-iframe.goog-te-banner-frame {
-  display: none !important;
-}
-body {
-  top: 0 !important;
-}
-
-/* Dark mode overrides */
+/* Dark mode — Microsoft Teams charcoal palette */
 html.dark body {
-  background-color: #0f172a;
-  color: #f1f5f9;
+  background-color: #141414;
+  color: #f5f5f5;
 }
+
+/* Main surface & outer frame */
+html.dark .outer-golden-frame {
+  background-color: #141414 !important;
+}
+html.dark .inner-white-viewport {
+  background-color: #1f1f1f !important;
+  border-color: #333333 !important;
+}
+
+/* Cards, header, sections & sidebars */
 html.dark header,
+html.dark footer,
 html.dark .card,
 html.dark section,
 html.dark aside {
-  background-color: #1e293b !important;
-  border-color: #334155 !important;
-  color: #f1f5f9 !important;
+  background-color: #242424 !important;
+  border-color: #383838 !important;
+  color: #f5f5f5 !important;
 }
+
+/* Subtle inner panels & theme/project cards (fixes light-grey boxes) */
 html.dark .bg-white,
+html.dark .bg-white\/60,
+html.dark .bg-white\/70,
+html.dark .bg-white\/80,
 html.dark .bg-cream,
 html.dark .bg-cream\/40,
-html.dark .bg-cream\/25 {
-  background-color: #1e293b !important;
+html.dark .bg-cream\/25,
+html.dark .bg-cream\/50 {
+  background-color: #292929 !important;
 }
-html.dark .text-charcoal { color: #f8fafc !important; }
-html.dark .text-muted { color: #94a3b8 !important; }
+
+/* Much softer, Teams-style borders */
 html.dark .border-border,
+html.dark .border-border\/60,
 html.dark .border-border\/70,
-html.dark .border-border\/80 { border-color: #334155 !important; }
+html.dark .border-border\/80 {
+  border-color: #383838 !important;
+}
+
+/* Typography */
+html.dark .text-charcoal {
+  color: #f5f5f5 !important;
+}
+html.dark .text-muted {
+  color: #a6a6a6 !important;
+}
+
+/* Inputs & dropdowns (Teams dark style) */
 html.dark input,
 html.dark select,
 html.dark textarea {
-  background-color: #0f172a !important;
-  border-color: #334155 !important;
-  color: #f8fafc !important;
+  background-color: #1f1f1f !important;
+  border-color: #424242 !important;
+  color: #f5f5f5 !important;
 }
+
 /* Keep active floating sidebar icon highlight white in dark mode */
 html.dark aside nav button.bg-white {
   background-color: #ffffff !important;
