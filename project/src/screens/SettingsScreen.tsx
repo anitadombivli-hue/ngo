@@ -113,17 +113,14 @@ export function SettingsScreen({ onChangePassword, onSignOut }: SettingsScreenPr
           </h1>
 
           {/* Find in Settings search bar */}
-          <div className="relative">
-  <Search
-    size={16}
-    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"
-  />
+         <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 focus-within:border-orange-500 focus-within:ring-2 focus-within:ring-orange-500/20">
+  <Search size={16} className="shrink-0 text-stone-400" />
   <input
     type="text"
     value={search}
     onChange={(e) => setSearch(e.target.value)}
     placeholder="Search"
-    className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-9 pr-3 text-sm text-stone-800 placeholder:text-stone-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+    className="w-full bg-transparent text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none"
   />
 </div>
 
