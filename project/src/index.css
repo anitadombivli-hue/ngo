@@ -93,3 +93,44 @@
     @apply bg-border rounded-full;
   }
 }
+/* Hide Google Translate top bar */
+.goog-te-banner-frame,
+.skiptranslate > iframe,
+iframe.goog-te-banner-frame {
+  display: none !important;
+}
+body {
+  top: 0 !important;
+}
+
+/* Dark mode overrides */
+html.dark body {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+html.dark header,
+html.dark .card,
+html.dark section,
+html.dark aside {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+html.dark .bg-white,
+html.dark .bg-cream,
+html.dark .bg-cream\/40,
+html.dark .bg-cream\/25 {
+  background-color: #1e293b !important;
+}
+html.dark .text-charcoal { color: #f8fafc !important; }
+html.dark .text-muted { color: #94a3b8 !important; }
+html.dark .border-border,
+html.dark .border-border\/70,
+html.dark .border-border\/80 { border-color: #334155 !important; }
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}

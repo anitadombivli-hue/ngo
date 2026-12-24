@@ -137,7 +137,7 @@ export function AppShell({ view, onView, children }: ShellProps) {
             <span className={`badge ${roleBadgeClass(user.role)} hidden sm:inline`}>
               {roleLabel(user.role)}
             </span>
-            <div className="hidden sm:flex flex-col items-end leading-tight">
+            <div className="hidden sm:flex flex-col items-end leading-tight notranslate" translate="no">
               <span className="text-sm font-medium text-charcoal">{user.user_name}</span>
               <span className="text-xs text-muted">{user.email}</span>
             </div>

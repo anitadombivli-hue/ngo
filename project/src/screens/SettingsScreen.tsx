@@ -8,10 +8,9 @@ import {
   Moon,
   Monitor,
   LogOut,
-  Building2,
 } from 'lucide-react';
 
-type SettingsTab = 'appearance' | 'language' | 'security' | 'about';
+type SettingsTab = 'appearance' | 'language' | 'security' ;
 type ThemeMode = 'light' | 'dark' | 'system';
 
 const LANGUAGES = [
@@ -53,12 +52,6 @@ const NAV_ITEMS: {
     label: 'Password & security',
     keywords: 'password change security sign out logout account',
     icon: <KeyRound size={17} />,
-  },
-  {
-    id: 'about',
-    label: 'About Sevavardhini',
-    keywords: 'organisation org about info',
-    icon: <Building2 size={17} />,
   },
 ];
 
@@ -280,13 +273,7 @@ export function SettingsScreen({ onChangePassword, onSignOut }: SettingsScreenPr
               </>
             )}
 
-            {/* About */}
-            {activeTab === 'about' && (
-              <div className="rounded-xl border border-border/80 bg-cream/25 p-5 space-y-2">
-                <h3 className="text-sm font-semibold text-charcoal">सेवावर्धिनी</h3>
-                <p className="text-xs text-muted">NGO Management System</p>
-              </div>
-            )}
+        
           </div>
         </section>
       </div>
