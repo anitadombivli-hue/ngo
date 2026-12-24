@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   FolderKanban,
+  FolderCheck,
   ListChecks,
   CircleDot,
   BarChart3,
@@ -82,6 +83,15 @@ export function DashboardScreen({ onView }: Props) {
       onClick: () => onView('projects'),
     },
     {
+      label: 'Completed Projects',
+      value: completedProjects.length,
+      sub: 'Delivered',
+      icon: FolderCheck,
+      accent: 'text-emerald-600',
+      bg: 'bg-emerald-50',
+      onClick: () => onView('projects'),
+    },
+    {
       label: 'Tasks Completed',
       value: `${stats.done}/${stats.totalTasks}`,
       sub: 'Milestones met',
@@ -135,7 +145,8 @@ export function DashboardScreen({ onView }: Props) {
       </div>
 
       {/* KPI Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+      {/* KPI Cards */}
+<section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-6">
         {cards.map((c) => {
           const Icon = c.icon;
           return (
