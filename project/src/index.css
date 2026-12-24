@@ -41,3 +41,38 @@ header .badge {
   background-color: #fef3c7 !important;
   color: #92400e !important;
 }
+/* Clean rounded pill badges on Project cards (Ongoing, Planning, Completed) */
+.card .badge,
+span.badge {
+  border: none !important;
+  border-radius: 9999px !important;
+  padding: 0.25rem 0.75rem !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+}
+
+/* Status-specific soft pill colors */
+.badge.bg-orange-100,
+.badge.text-orange-700,
+.badge.text-saffron,
+.badge[class*="ongoing" i] {
+  background-color: #ffedd5 !important; /* soft orange */
+  color: #c2410c !important;
+}
+
+.badge.bg-amber-100,
+.badge.text-amber-700,
+.badge[class*="planning" i] {
+  background-color: #fef3c7 !important; /* soft amber */
+  color: #92400e !important;
+}
+
+.badge.bg-green-100,
+.badge.bg-emerald-100,
+.badge.text-green-700,
+.badge.text-emerald-700,
+.badge[class*="completed" i] {
+  background-color: #dcfce7 !important; /* soft green */
+  color: #15803d !important;
+}
