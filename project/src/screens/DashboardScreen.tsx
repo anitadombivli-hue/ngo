@@ -154,7 +154,7 @@ export function DashboardScreen({ onView }: Props) {
               key={c.label}
               type="button"
               onClick={c.onClick}
-              className="card-hover p-6 group text-left cursor-pointer w-full"
+              className="card p-6 group text-left cursor-pointer w-full"
             >
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-heading font-medium text-muted">{c.label}</h3>
