@@ -120,7 +120,7 @@ export function SettingsScreen({ onChangePassword, onSignOut }: SettingsScreenPr
     value={search}
     onChange={(e) => setSearch(e.target.value)}
     placeholder="Search"
-    className="w-full bg-transparent text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none"
+    className="w-full !border-0 !bg-transparent !p-0 !m-0 !shadow-none !rounded-none text-sm text-stone-800 placeholder:text-stone-400 focus:!outline-none focus:!ring-0"
   />
 </div>
 
