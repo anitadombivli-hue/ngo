@@ -114,18 +114,18 @@ export function SettingsScreen({ onChangePassword, onSignOut }: SettingsScreenPr
 
           {/* Find in Settings search bar */}
           <div className="relative">
-            <Search
-              size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted"
-            />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Find in Settings"
-              className="field-input pl-8 py-1.5 text-xs bg-white"
-            />
-          </div>
+  <Search
+    size={16}
+    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"
+  />
+  <input
+    type="text"
+    value={search}
+    onChange={(e) => setSearch(e.target.value)}
+    placeholder="Search"
+    className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-9 pr-3 text-sm text-stone-800 placeholder:text-stone-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+  />
+</div>
 
           <nav className="space-y-0.5 mt-1">
             {visibleTabs.map((item) => {
