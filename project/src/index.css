@@ -1,82 +1,66 @@
 @tailwind base;
 @tailwind components;
-@tailwind utilities;/* Dark mode — Microsoft Teams charcoal palette */
-html.dark body {
-  background-color: #141414;
-  color: #f5f5f5;
+@tailwind utilities;
+
+/* =========================================================
+   1. Hide Google Translate banner & tooltip
+   ========================================================= */
+.goog-te-banner-frame,
+iframe.VIpgJd-ZVi9od-ORHb-OEVmcd,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+.skiptranslate > iframe,
+#goog-gt-tt,
+.goog-te-balloon-frame,
+.VIpgJd-ZVi9od-aZ2wEe-wOHMyf {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+}
+body {
+  top: 0 !important;
+  position: static !important;
+}
+html {
+  margin-top: 0 !important;
 }
 
-/* Main surface & outer frame */
+/* =========================================================
+   2. Keep footer pinned to the bottom (no void underneath)
+   ========================================================= */
+.inner-white-viewport {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.inner-white-viewport > footer {
+  margin-top: auto;
+}
+
+/* =========================================================
+   3. Clean Admin / Role badge pill (Light & Dark)
+   ========================================================= */
+header .badge {
+  border: none !important;
+  border-radius: 9999px !important;
+  padding: 0.25rem 0.75rem !important;
+  font-weight: 600 !important;
+}
+html:not(.dark) header .badge {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+}
+html.dark header .badge {
+  background-color: rgba(251, 191, 36, 0.16) !important;
+  color: #fcd34d !important;
+}
+
+/* =========================================================
+   4. Dark Mode — Microsoft Teams charcoal palette
+   ========================================================= */
+html.dark body,
 html.dark .outer-golden-frame {
   background-color: #141414 !important;
-}
-html.dark .inner-white-viewport {
-  background-color: #1f1f1f !important;
-  border-color: #333333 !important;
-}
-
-/* Cards, header, sections & sidebars */
-html.dark header,
-html.dark footer,
-html.dark .card,
-html.dark section,
-html.dark aside {
-  background-color: #242424 !important;
-  border-color: #383838 !important;
-  color: #f5f5f5 !important;
-}
-
-/* Subtle inner panels & theme/project cards (fixes light-grey boxes) */
-html.dark .bg-white,
-html.dark .bg-white\/60,
-html.dark .bg-white\/70,
-html.dark .bg-white\/80,
-html.dark .bg-cream,
-html.dark .bg-cream\/40,
-html.dark .bg-cream\/25,
-html.dark .bg-cream\/50 {
-  background-color: #292929 !important;
-}
-
-/* Much softer, Teams-style borders */
-html.dark .border-border,
-html.dark .border-border\/60,
-html.dark .border-border\/70,
-html.dark .border-border\/80 {
-  border-color: #383838 !important;
-}
-
-/* Typography */
-html.dark .text-charcoal {
-  color: #f5f5f5 !important;
-}
-html.dark .text-muted {
-  color: #a6a6a6 !important;
-}
-
-/* Inputs & dropdowns (Teams dark style) */
-html.dark input,
-html.dark select,
-html.dark textarea {
-  background-color: #1f1f1f !important;
-  border-color: #424242 !important;
-  color: #f5f5f5 !important;
-}
-
-/* Keep active floating sidebar icon highlight white in dark mode */
-html.dark aside nav button.bg-white {
-  background-color: #ffffff !important;
-  color: #001CE8 !important;
-}
-/* Dark mode — Microsoft Teams charcoal palette */
-html.dark body {
-  background-color: #141414;
   color: #f5f5f5;
-}
-
-/* Main surface & outer frame */
-html.dark .outer-golden-frame {
-  background-color: #141414 !important;
 }
 html.dark .inner-white-viewport {
   background-color: #1f1f1f !important;
@@ -94,7 +78,7 @@ html.dark aside {
   color: #f5f5f5 !important;
 }
 
-/* Inner surfaces (excludes active buttons & badges) */
+/* Inner surfaces (fixes completed task grey washout & light panels) */
 html.dark .bg-white:not(button):not(.badge),
 html.dark .bg-white\/60,
 html.dark .bg-white\/70,
@@ -102,11 +86,27 @@ html.dark .bg-white\/80,
 html.dark .bg-cream:not(button),
 html.dark .bg-cream\/40,
 html.dark .bg-cream\/25,
-html.dark .bg-cream\/50 {
+html.dark .bg-cream\/50,
+html.dark .bg-gray-50,
+html.dark .bg-slate-50,
+html.dark .bg-neutral-50,
+html.dark .bg-zinc-50,
+html.dark .bg-gray-100,
+html.dark .bg-slate-100 {
   background-color: #292929 !important;
 }
 
-/* Subtle borders */
+/* Remove harsh outline boxes on badges (Ongoing, Planning, Completed, High, etc.) */
+html.dark .badge,
+html.dark span[class*="border"][class*="rounded"] {
+  border: none !important;
+  border-color: transparent !important;
+  border-radius: 9999px !important;
+  padding-left: 0.625rem !important;
+  padding-right: 0.625rem !important;
+}
+
+/* Subtle borders for cards/dividers */
 html.dark .border-border,
 html.dark .border-border\/60,
 html.dark .border-border\/70,
@@ -122,7 +122,7 @@ html.dark .text-muted {
   color: #a6a6a6 !important;
 }
 
-/* Fix Login & form inputs — preserve padding, full width, clear border */
+/* Inputs & dropdowns */
 html.dark input,
 html.dark select,
 html.dark textarea {
@@ -135,7 +135,7 @@ html.dark textarea::placeholder {
   color: #8a8a8a !important;
 }
 
-/* Fix red error alert box on Login screen */
+/* Red error alert box on Login screen */
 html.dark .bg-red-50,
 html.dark .bg-red-100 {
   background-color: #3b1c1c !important;
@@ -143,7 +143,7 @@ html.dark .bg-red-100 {
   color: #fca5a5 !important;
 }
 
-/* Fix inactive tab buttons on Reports screen (prevent light grey washout) */
+/* Inactive tab buttons (Reports, Tasks filters, Projects filters) */
 html.dark button.bg-white,
 html.dark button.bg-cream,
 html.dark button.bg-gray-100,
