@@ -1,4 +1,6 @@
-/* Dark mode — Microsoft Teams charcoal palette */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;/* Dark mode — Microsoft Teams charcoal palette */
 html.dark body {
   background-color: #141414;
   color: #f5f5f5;
