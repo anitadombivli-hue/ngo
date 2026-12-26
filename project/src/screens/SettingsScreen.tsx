@@ -14,7 +14,7 @@ type SettingsTab = 'appearance' | 'language' | 'security' ;
 type ThemeMode = 'light' | 'dark' | 'system';
 
 const LANGUAGES = [
-  { code: 'en', label: 'English (Global)' },
+  { code: 'en', label: 'English (English)' },
   { code: 'hi', label: 'हिन्दी (Hindi)' },
   { code: 'mr', label: 'मराठी (Marathi)' },
   { code: 'gu', label: 'ગુજરાતી (Gujarati)' },
