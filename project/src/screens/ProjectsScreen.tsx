@@ -124,7 +124,11 @@ export function ProjectsScreen() {
           </p>
         </div>
         {canCreate && (
-          <button type="button" onClick={openCreate} className="btn-primary self-start sm:self-auto">
+         <button
+  type="button"
+  onClick={openCreate}
+  className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-orange-600 transition-colors cursor-pointer self-start sm:self-auto"
+>
             <Plus size={18} /> New Project
           </button>
         )}
@@ -143,19 +147,8 @@ export function ProjectsScreen() {
   />
 </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={partnerFilter}
-            onChange={(e) => setPartnerFilter(e.target.value)}
-            className="field-select py-1.5 text-xs min-w-[170px]"
-            aria-label="Filter by partner organisation"
-          >
-            {partnerOptions.map((partner) => (
-              <option key={partner} value={partner}>
-                {partner === 'All' ? 'All Partners' : partner}
-              </option>
-            ))}
-          </select>
+        <div className="flex items-center gap-2 shrink-0">
+         
 
           <div className="flex items-center gap-1.5 overflow-x-auto">
             {STATUS_FILTERS.map((s) => (
@@ -187,7 +180,7 @@ export function ProjectsScreen() {
           {filtered.map((p) => {
             const pct = progressForProject(p.pro_id, tasks);
             return (
-              <div key={p.pro_id} className="card-hover p-6 flex flex-col justify-between">
+              <div key={p.pro_id} className="card p-6 flex flex-col justify-between">
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-3">
                     <span className={`badge ${projectStatusBadgeClass(p.pro_status)}`}>{p.pro_status}</span>
