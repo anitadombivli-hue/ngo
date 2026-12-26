@@ -132,16 +132,16 @@ export function ProjectsScreen() {
 
       {/* Filters */}
       <div className="flex flex-col lg:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search projects, partners, districts, or CSR…"
-            className="field-input pl-9"
-          />
-        </div>
+        <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 flex-1 focus-within:border-orange-500 focus-within:ring-2 focus-within:ring-orange-500/20">
+  <Search size={16} className="shrink-0 text-stone-400" />
+  <input
+    type="text"
+    value={query}
+    onChange={(e) => setQuery(e.target.value)}
+    placeholder="Search projects, partners, districts, or CSR..."
+    className="w-full !border-0 !bg-transparent !p-0 !m-0 !shadow-none !rounded-none text-sm text-stone-800 placeholder:text-stone-400 focus:!outline-none focus:!ring-0"
+  />
+</div>
 
         <div className="flex flex-wrap items-center gap-2">
           <select
