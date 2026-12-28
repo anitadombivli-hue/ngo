@@ -12,20 +12,38 @@ import { TasksScreen } from './screens/TasksScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { PasswordScreen } from './screens/PasswordScreen';
+import { UsersScreen } from './screens/UsersScreen.tsx';
+import { SetPasswordScreen } from './screens/SetPasswordScreen.tsx';
 
 function Workspace() {
   const { user, loading, logout } = useAuth();
   const [view, setView] = useState<View>('dashboard');
 
- useEffect(() => {
+  useEffect(() => {
     setView('dashboard');
   }, [user?.user_id]);
+
+  // Public invite link route (works even when logged out)
+  if (window.location.pathname === '/set-password') {
+    return (
+      <SetPasswordScreen
+        onDone={() => {
+          window.history.replaceState({}, '', '/');
+          window.location.reload();
+        }}
+      />
+    );
+  }
 
   if (loading) return <FullPageLoader label="Restoring your session..." />;
   if (!user) return <LoginScreen />;
 
   const activeView: View =
-    user.role === 'Coordinator' && (view === 'progress' || view === 'reports') ? 'dashboard' : view;
+    user.role === 'Coordinator' && (view === 'progress' || view === 'reports' || view === 'users')
+      ? 'dashboard'
+      : user.role !== 'Admin' && view === 'users'
+        ? 'dashboard'
+        : view;
 
   return (
     <AppShell view={activeView} onView={setView}>
@@ -34,13 +52,13 @@ function Workspace() {
       {activeView === 'tasks' && <TasksScreen />}
       {activeView === 'progress' && <ProgressScreen />}
       {activeView === 'reports' && <ReportsScreen />}
+      {activeView === 'users' && <UsersScreen />}
       {activeView === 'settings' && (
-     <SettingsScreen
-       onChangePassword={() => setView('password')}
-       onSignOut={logout}
-     />
-   )}
-   {activeView === 'password' && <PasswordScreen />}
+        <SettingsScreen
+          onChangePassword={() => setView('password')}
+          onSignOut={logout}
+        />
+      )}
       {activeView === 'password' && <PasswordScreen />}
     </AppShell>
   );

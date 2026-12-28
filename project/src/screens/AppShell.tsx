@@ -5,6 +5,7 @@ import {
   ListTodo,
   TrendingUp,
   FileBarChart2,
+  Users,
   Settings,
   LogOut,
   Menu,
@@ -17,14 +18,7 @@ import { roleBadgeClass, roleLabel } from '../lib/format';
 import type { Role } from '../types';
 import { SettingsScreen } from './SettingsScreen';
 
-export type View =
-  | 'dashboard'
-  | 'projects'
-  | 'tasks'
-  | 'progress'
-  | 'reports'
-  | 'settings'
-  | 'password';
+export type View = 'dashboard' | 'projects' | 'tasks' | 'progress' | 'reports' | 'settings' | 'password' | 'users';
 
 interface NavItem {
   id: View;
@@ -39,6 +33,7 @@ const NAV: NavItem[] = [
   { id: 'tasks', label: 'Tasks', icon: ListTodo, roles: ['Admin', 'Project_Manager', 'Coordinator'] },
   { id: 'progress', label: 'Progress', icon: TrendingUp, roles: ['Admin', 'Project_Manager'] },
   { id: 'reports', label: 'Reports', icon: FileBarChart2, roles: ['Admin', 'Project_Manager'] },
+  { id: 'users', label: 'Users', icon: Users, roles: ['Admin'] },
   { id: 'settings', label: 'Settings', icon: Settings, roles: ['Admin', 'Project_Manager', 'Coordinator'] },
 ];
 

@@ -1,5 +1,16 @@
-import { useMemo, useState } from 'react';
-import { Plus, Search, ListTodo, Pencil, Trash2, AlertTriangle } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import {
+  Plus,
+  Search,
+  ListTodo,
+  Pencil,
+  Trash2,
+  AlertTriangle,
+  Camera,
+  MapPin,
+  Eye,
+  Clock,
+} from 'lucide-react';
 import { useAuth } from '../auth';
 import { api, ApiRequestError } from '../api';
 import { usePortfolio } from '../usePortfolio';
@@ -29,6 +40,14 @@ const OVERDUE_REASONS = [
   'Staffing / Availability',
   'Other',
 ];
+
+interface TaskEvidence {
+  photoUrl: string;
+  fileName: string;
+  latitude: number | null;
+  longitude: number | null;
+  capturedAt: string;
+}
 
 function isTaskOverdue(t: Task): boolean {
   if (!t.deadline || t.task_status === 'Completed') return false;
@@ -76,17 +95,22 @@ export function TasksScreen() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
 
-  // Instant optimistic status overrides & pop animation state
   const [optimisticStatuses, setOptimisticStatuses] = useState<Record<number, TaskStatus>>({});
   const [animatingId, setAnimatingId] = useState<number | null>(null);
 
-  // Overdue update modal (shown when a Project Officer updates an overdue task)
   const [overdueTarget, setOverdueTarget] = useState<{ task: Task; nextStatus: TaskStatus } | null>(null);
   const [overdueReason, setOverdueReason] = useState('');
   const [overdueRemark, setOverdueRemark] = useState('');
   const [savingOverdue, setSavingOverdue] = useState(false);
 
-  // Merge any optimistic status updates onto the tasks list
+  // Local photo + geotag storage (keyed by task_id) until backend upload endpoint is live
+  const [evidenceMap, setEvidenceMap] = useState<Record<number, TaskEvidence>>({});
+  const [uploadingTaskId, setUploadingTaskId] = useState<number | null>(null);
+  const [viewingTask, setViewingTask] = useState<Task | null>(null);
+
+  // Hidden file input ref so global CSS never breaks the upload button
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const displayTasks = useMemo(() => {
     return tasks.map((t) =>
       optimisticStatuses[t.task_id]
@@ -124,14 +148,12 @@ export function TasksScreen() {
       return;
     }
 
-    // 1. Update UI immediately & trigger pop animation when marking Completed
     setOptimisticStatuses((prev) => ({ ...prev, [task.task_id]: next }));
     if (next === 'Completed') {
       setAnimatingId(task.task_id);
       setTimeout(() => setAnimatingId((curr) => (curr === task.task_id ? null : curr)), 350);
     }
 
-    // 2. Sync with backend in the background
     try {
       await api.tasks.updateStatus(task.task_id, next);
       await reload();
@@ -142,7 +164,6 @@ export function TasksScreen() {
       });
       notify(`Task marked ${taskStatusDisplay(next)}.`);
     } catch (err) {
-      // 3. Roll back only if the API request fails
       setOptimisticStatuses((prev) => {
         const copy = { ...prev };
         delete copy[task.task_id];
@@ -165,7 +186,6 @@ export function TasksScreen() {
         overdue_reason: overdueReason,
         overdue_remark: overdueRemark.trim(),
       });
-      // Also log to task remarks so it's preserved in remark history
       const logText = `[Delayed - ${overdueReason}]${overdueRemark.trim() ? ` ${overdueRemark.trim()}` : ''}`;
       await api.tasks.addRemark(overdueTarget.task.task_id, logText).catch(() => {});
       await reload();
@@ -175,6 +195,55 @@ export function TasksScreen() {
       notify(err instanceof ApiRequestError ? err.message : 'Cannot reach the server, please try again', 'error');
     } finally {
       setSavingOverdue(false);
+    }
+  }
+
+  async function handlePhotoUpload(task: Task, file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      notify('Please select an image file.', 'error');
+      return;
+    }
+
+    setUploadingTaskId(task.task_id);
+    try {
+      const photoUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('Could not read image'));
+        reader.readAsDataURL(file);
+      });
+
+      const coords = await new Promise<{ latitude: number | null; longitude: number | null }>((resolve) => {
+        if (!navigator.geolocation) {
+          resolve({ latitude: null, longitude: null });
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+          () => resolve({ latitude: null, longitude: null }),
+          { enableHighAccuracy: true, timeout: 5000 }
+        );
+      });
+
+      const evidence: TaskEvidence = {
+        photoUrl,
+        fileName: file.name,
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        capturedAt: new Date().toISOString(),
+      };
+
+      setEvidenceMap((prev) => ({ ...prev, [task.task_id]: evidence }));
+      notify(
+        coords.latitude !== null
+          ? 'Photo uploaded with GPS location!'
+          : 'Photo uploaded (location unavailable or denied).'
+      );
+    } catch {
+      notify('Failed to process photo.', 'error');
+    } finally {
+      setUploadingTaskId(null);
     }
   }
 
@@ -207,6 +276,11 @@ export function TasksScreen() {
   if (loading) return <InlineLoader label="Loading tasks…" />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
 
+  const viewingEvidence = viewingTask ? evidenceMap[viewingTask.task_id] : undefined;
+  const canUploadViewing =
+    !!viewingTask &&
+    (canManage || (user?.role === 'Coordinator' && viewingTask.task_assigned_to === user?.user_id));
+
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/70">
@@ -224,15 +298,15 @@ export function TasksScreen() {
       {/* Filters */}
       <div className="flex flex-col lg:flex-row gap-3">
         <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 flex-1 focus-within:border-orange-500 focus-within:ring-2 focus-within:ring-orange-500/20">
-  <Search size={16} className="shrink-0 text-stone-400" />
-  <input
-    type="text"
-    value={query}
-    onChange={(e) => setQuery(e.target.value)}
-    placeholder="Search tasks..."
-    className="w-full !border-0 !bg-transparent !p-0 !m-0 !shadow-none !rounded-none text-sm text-stone-800 placeholder:text-stone-400 focus:!outline-none focus:!ring-0"
-  />
-</div>
+          <Search size={16} className="shrink-0 text-stone-400" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search tasks..."
+            className="w-full !border-0 !bg-transparent !p-0 !m-0 !shadow-none !rounded-none text-sm text-stone-800 placeholder:text-stone-400 focus:!outline-none focus:!ring-0"
+          />
+        </div>
         <div className="flex items-center gap-2 overflow-x-auto">
           <select
             value={projectFilter}
@@ -288,6 +362,8 @@ export function TasksScreen() {
             const canToggle = canManage || (isOfficer && t.task_assigned_to === user?.user_id);
             const showRemarks = isOfficer && t.task_assigned_to === user?.user_id;
             const isPopping = animatingId === t.task_id;
+            const evidence = evidenceMap[t.task_id];
+
             return (
               <div
                 key={t.task_id}
@@ -335,6 +411,12 @@ export function TasksScreen() {
                           <AlertTriangle size={11} /> Overdue
                         </span>
                       )}
+                      {evidence && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                          <Camera size={11} /> Photo Attached
+                          {evidence.latitude !== null ? ' • GPS' : ''}
+                        </span>
+                      )}
                     </div>
                     {t.task_description && (
                       <p className="text-xs text-muted mb-1.5 line-clamp-1">{t.task_description}</p>
@@ -360,6 +442,16 @@ export function TasksScreen() {
                   <span className={`badge transition-all duration-200 ${taskStatusBadgeClass(t.task_status)}`}>
                     {taskStatusDisplay(t.task_status)}
                   </span>
+
+                  <button
+                    type="button"
+                    onClick={() => setViewingTask(t)}
+                    className="w-8 h-8 rounded-lg text-muted hover:text-charcoal hover:bg-cream flex items-center justify-center cursor-pointer"
+                    title="View task details & photo"
+                  >
+                    <Eye size={16} />
+                  </button>
+
                   {canManage && (
                     <div className="flex items-center gap-1">
                       <button
@@ -387,7 +479,114 @@ export function TasksScreen() {
         </div>
       )}
 
+      {/* Single hidden file input triggered cleanly by the button inside the modal */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file && viewingTask) handlePhotoUpload(viewingTask, file);
+          e.target.value = '';
+        }}
+      />
+
       <TaskFormModal open={formOpen} onClose={() => setFormOpen(false)} editing={editing} />
+
+      {/* View Details Modal (Photo + Geotag) */}
+      <Modal
+        open={!!viewingTask}
+        onClose={() => setViewingTask(null)}
+        title={viewingTask ? viewingTask.task_title : 'Task Details'}
+        size="md"
+      >
+        {viewingTask && (
+          <div className="space-y-4">
+            <div className="text-sm text-stone-700 space-y-1">
+              <p>
+                <strong>Project:</strong> {viewingTask.pro_title}
+              </p>
+              <p>
+                <strong>Assigned to:</strong> {viewingTask.assigned_to_name ?? 'Unassigned'}
+              </p>
+              <p>
+                <strong>Status:</strong> {taskStatusDisplay(viewingTask.task_status)} &nbsp;•&nbsp;
+                <strong>Due:</strong> {formatDate(viewingTask.deadline)}
+              </p>
+              {viewingTask.task_description && (
+                <p className="text-stone-600 pt-1">{viewingTask.task_description}</p>
+              )}
+            </div>
+
+            <div className="border-t border-border/70 pt-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-charcoal flex items-center gap-1.5">
+                  <Camera size={16} className="text-orange-600" /> Field Photo & Geotag
+                </h4>
+                {canUploadViewing && (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingTaskId === viewingTask.task_id}
+                    className="btn-primary text-xs px-3 py-1.5"
+                  >
+                    {uploadingTaskId === viewingTask.task_id ? (
+                      <Spinner size={14} className="border-white border-t-transparent" />
+                    ) : (
+                      <Camera size={14} />
+                    )}
+                    {viewingEvidence ? 'Replace Photo' : 'Upload Photo'}
+                  </button>
+                )}
+              </div>
+
+              {viewingEvidence ? (
+                <div className="space-y-3">
+                  <img
+                    src={viewingEvidence.photoUrl}
+                    alt={viewingEvidence.fileName}
+                    className="w-full max-h-72 object-cover rounded-xl border border-stone-200"
+                  />
+                  <div className="rounded-xl bg-stone-50 border border-stone-200 p-3 text-xs text-stone-700 space-y-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <Clock size={14} className="text-stone-500" />
+                      <span>
+                        <strong>Captured:</strong>{' '}
+                        {new Date(viewingEvidence.capturedAt).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <MapPin size={14} className="text-orange-600" />
+                      {viewingEvidence.latitude !== null && viewingEvidence.longitude !== null ? (
+                        <span>
+                          <strong>GPS:</strong> {viewingEvidence.latitude.toFixed(6)},{' '}
+                          {viewingEvidence.longitude.toFixed(6)}{' '}
+                          <a
+                            href={`https://www.google.com/maps?q=${viewingEvidence.latitude},${viewingEvidence.longitude}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-orange-600 hover:underline font-medium ml-1"
+                          >
+                            Open in Google Maps
+                          </a>
+                        </span>
+                      ) : (
+                        <span className="text-stone-500">Location not available for this upload.</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl bg-stone-50 border border-dashed border-stone-300 p-6 text-center text-xs text-stone-500">
+                  No field photo uploaded yet. Click <strong>Upload Photo</strong> above to attach one with GPS location.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* Overdue Task Reason Modal (Project Officers) */}
       <Modal

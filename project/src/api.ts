@@ -11,6 +11,32 @@ import type {
 
 export const API_URL = 'https://sevavardhini-backend.onrender.com';
 
+const USE_MOCK = true; // Flip to false once the backend finishes the registration endpoints
+
+export interface ManagedUser {
+  user_id: number;
+  name: string;
+  email: string;
+  role: 'Admin' | 'Project Manager' | 'Coordinator';
+  is_active: boolean;
+  has_password: boolean; // false => Pending Setup
+}
+
+export interface InviteResponse {
+  success: boolean;
+  inviteLink: string;
+  expiresAt: string;
+  user?: ManagedUser;
+}
+
+// Temporary in-memory mock store for local testing
+let mockUsers: ManagedUser[] = [
+  { user_id: 1, name: 'Simran', email: 'simran@sevavardhini.org', role: 'Admin', is_active: true, has_password: true },
+  { user_id: 2, name: 'Angela', email: 'angela@sevavardhini.org', role: 'Project Manager', is_active: true, has_password: true },
+  { user_id: 3, name: 'Yash', email: 'yash@sevavardhini.org', role: 'Project Manager', is_active: true, has_password: true },
+  { user_id: 4, name: 'Aarin', email: 'aarin@sevavardhini.org', role: 'Coordinator', is_active: true, has_password: false },
+];
+
 const TOKEN_KEY = 'ngo_token';
 const USER_KEY = 'ngo_user';
 
@@ -164,6 +190,80 @@ export const api = {
       return request<MessageResponse>('/api/auth/change-password', {
         method: 'PATCH',
         body: { current_password, new_password },
+      });
+    },
+    checkInvite(token: string): Promise<{ success: boolean; name: string; email: string }> {
+      if (USE_MOCK) {
+        if (token === 'expired') {
+          return Promise.reject(new ApiRequestError('This invite link has expired or already been used.', 400));
+        }
+        return Promise.resolve({ success: true, name: 'Aarin', email: 'aarin@sevavardhini.org' });
+      }
+      return request(`/api/auth/invite/${encodeURIComponent(token)}`, { noAuth: true });
+    },
+    setPassword(token: string, password: string): Promise<MessageResponse> {
+      if (USE_MOCK) {
+        return Promise.resolve({ success: true, message: 'Password set successfully. You can now sign in.' });
+      }
+      return request<MessageResponse>('/api/auth/set-password', {
+        method: 'POST',
+        body: { token, password },
+        noAuth: true,
+      });
+    },
+  },
+
+  users: {
+    list(): Promise<{ success: boolean; users: ManagedUser[] }> {
+      if (USE_MOCK) {
+        return Promise.resolve({ success: true, users: [...mockUsers] });
+      }
+      return request('/api/users');
+    },
+    create(payload: {
+      name: string;
+      email: string;
+      role: 'Admin' | 'Project Manager' | 'Coordinator';
+    }): Promise<InviteResponse> {
+      if (USE_MOCK) {
+        const newUser: ManagedUser = {
+          user_id: Date.now(),
+          name: payload.name,
+          email: payload.email,
+          role: payload.role,
+          is_active: true,
+          has_password: false,
+        };
+        mockUsers = [newUser, ...mockUsers];
+        const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+        return Promise.resolve({
+          success: true,
+          user: newUser,
+          inviteLink: `${window.location.origin}/set-password?token=mock-${newUser.user_id}`,
+          expiresAt,
+        });
+      }
+      return request<InviteResponse>('/api/users', { method: 'POST', body: payload });
+    },
+    newInvite(userId: number | string): Promise<InviteResponse> {
+      if (USE_MOCK) {
+        const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+        return Promise.resolve({
+          success: true,
+          inviteLink: `${window.location.origin}/set-password?token=mock-${userId}-${Date.now()}`,
+          expiresAt,
+        });
+      }
+      return request<InviteResponse>(`/api/users/${userId}/invite`, { method: 'POST' });
+    },
+    toggleStatus(userId: number | string, is_active: boolean): Promise<{ success: boolean; user?: ManagedUser }> {
+      if (USE_MOCK) {
+        mockUsers = mockUsers.map((u) => (u.user_id === userId ? { ...u, is_active } : u));
+        return Promise.resolve({ success: true });
+      }
+      return request(`/api/users/${userId}/status`, {
+        method: 'PATCH',
+        body: { is_active },
       });
     },
   },
