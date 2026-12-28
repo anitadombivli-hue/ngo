@@ -120,3 +120,274 @@ textarea:focus {
   border-color: #ea580c;
   box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.15);
 }
+/* =========================================================
+   Warm Charcoal Dark Mode (SCREEN ONLY — Print stays Light)
+   ========================================================= */
+@media screen {
+  .dark body,
+  .dark .inner-white-viewport {
+    background-color: #1c1917 !important;
+    color: #f5f5f4 !important;
+  }
+  /* Keep KPI card icon boxes identical (soft pastel) in Dark Mode */
+  .dark .card .bg-orange-50,
+  .dark .card .bg-amber-50,
+  .dark .card .bg-cream {
+    background-color: #fff7ed !important; /* soft orange/amber */
+  }
+  .dark .card .bg-emerald-50,
+  .dark .card .bg-green-50 {
+    background-color: #ecfdf5 !important; /* soft emerald */
+  }
+  .dark .card .bg-blue-50,
+  .dark .card .bg-indigo-50 {
+    background-color: #eff6ff !important; /* soft blue */
+  }
+  .dark .card .bg-red-50,
+  .dark .card .bg-rose-50 {
+    background-color: #fef2f2 !important; /* soft red */
+  }
+
+  .dark header,
+  .dark footer,
+  .dark .card {
+    background-color: #292524 !important;
+    border-color: #44403c !important;
+    color: #f5f5f4 !important;
+  }
+
+  .dark .card:hover {
+    border-color: #57534e !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  }
+
+  /* Surfaces & table headers */
+  .dark .bg-white,
+  .dark .bg-white\/90,
+  .dark .bg-white\/80,
+  .dark .bg-white\/70,
+  .dark .bg-white\/60,
+  .dark .bg-white\/50,
+  .dark .bg-white\/40,
+  .dark thead,
+  .dark thead tr,
+  .dark thead th {
+    background-color: #292524 !important;
+  }
+
+  .dark .bg-cream,
+  .dark .bg-cream\/80,
+  .dark .bg-cream\/70,
+  .dark .bg-cream\/60,
+  .dark .bg-cream\/50,
+  .dark .bg-cream\/40,
+  .dark .bg-cream\/30,
+  .dark .bg-cream\/25,
+  .dark .bg-stone-50,
+  .dark .bg-stone-100,
+  .dark .bg-stone-200,
+  .dark .bg-gray-50,
+  .dark .bg-gray-100,
+  .dark .bg-gray-200,
+  .dark .bg-slate-50,
+  .dark .bg-slate-100,
+  .dark .bg-neutral-50,
+  .dark .bg-neutral-100,
+  .dark .bg-zinc-50,
+  .dark .bg-zinc-100 {
+    background-color: #231f1e !important;
+  }
+
+  /* Headings, table names, modal titles & body text */
+  .dark h1,
+  .dark h2,
+  .dark h3,
+  .dark h4,
+  .dark td,
+  .dark th,
+  .dark .text-charcoal,
+  .dark .text-black,
+  .dark .text-stone-900,
+  .dark .text-stone-800,
+  .dark .text-stone-700,
+  .dark .text-gray-900,
+  .dark .text-gray-800,
+  .dark .text-gray-700,
+  .dark .text-slate-900,
+  .dark .text-slate-800,
+  .dark .text-slate-700,
+  .dark .text-zinc-900,
+  .dark .text-zinc-800,
+  .dark .text-neutral-900,
+  .dark .text-neutral-800,
+  .dark label {
+    color: #f5f5f4 !important;
+  }
+
+  .dark .text-muted,
+  .dark .text-stone-600,
+  .dark .text-stone-500,
+  .dark .text-stone-400,
+  .dark .text-gray-600,
+  .dark .text-gray-500,
+  .dark .text-slate-600,
+  .dark .text-slate-500 {
+    color: #a8a29e !important;
+  }
+
+  /* Borders */
+  .dark .border-border,
+  .dark .border-border\/80,
+  .dark .border-border\/70,
+  .dark .border-border\/60,
+  .dark .border-stone-200,
+  .dark .border-stone-300,
+  .dark .border-gray-200,
+  .dark .border-slate-200,
+  .dark .divide-border\/60 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #44403c !important;
+  }
+
+  /* Form controls & action buttons in dark mode */
+  .dark input:not([type="checkbox"]):not([type="radio"]),
+  .dark select,
+  .dark textarea {
+    background-color: #1c1917 !important;
+    border-color: #57534e !important;
+    color: #f5f5f4 !important;
+  }
+
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: #78716c !important;
+  }
+
+  .dark input.\!bg-transparent {
+    background-color: transparent !important;
+  }
+
+  /* Fix Cancel / Deactivate / secondary buttons */
+  .dark .btn-secondary,
+  .dark button.bg-white,
+  .dark button.bg-red-50 {
+    background-color: #3a3432 !important;
+    color: #f5f5f4 !important;
+    border-color: #57534e !important;
+  }
+
+  /* Task Breakdown modal subtle tinted columns */
+  .dark .bg-red-50,
+  .dark .bg-red-50\/50,
+  .dark .bg-red-50\/60,
+  .dark .bg-red-100\/50 {
+    background-color: rgba(127, 29, 29, 0.22) !important;
+    border-color: rgba(185, 28, 28, 0.45) !important;
+  }
+  .dark .bg-amber-50,
+  .dark .bg-amber-50\/50,
+  .dark .bg-amber-50\/60,
+  .dark .bg-orange-50,
+  .dark .bg-orange-50\/50 {
+    background-color: rgba(120, 53, 15, 0.22) !important;
+    border-color: rgba(180, 83, 9, 0.45) !important;
+  }
+  .dark .bg-emerald-50,
+  .dark .bg-emerald-50\/50,
+  .dark .bg-green-50,
+  .dark .bg-green-50\/50 {
+    background-color: rgba(6, 78, 59, 0.22) !important;
+    border-color: rgba(16, 185, 129, 0.4) !important;
+  }
+
+  /* Blue pill sidebar: inactive = transparent + white icon, active = solid white circle + blue icon */
+  .dark aside nav button {
+    background-color: transparent !important;
+    color: #ffffff !important;
+  }
+  .dark aside nav button:hover {
+    background-color: rgba(255, 255, 255, 0.15) !important;
+    color: #ffffff !important;
+  }
+  .dark aside nav button.bg-white {
+    background-color: #ffffff !important;
+    color: #001ce8 !important;
+  }
+  /* Subtle hover highlight instead of harsh grey */
+  .dark .hover\:bg-cream\/50:hover,
+  .dark .hover\:bg-cream:hover {
+    background-color: rgba(255, 255, 255, 0.04) !important;
+  }
+
+  /* Soft dark-mode badges */
+  .dark header .badge {
+    background-color: #451a03 !important;
+    color: #fde68a !important;
+  }
+  .dark .badge.bg-orange-100,
+  .dark .badge[class*="ongoing" i] {
+    background-color: #431407 !important;
+    color: #fdba74 !important;
+  }
+  .dark .badge.bg-amber-100,
+  .dark .badge[class*="planning" i] {
+    background-color: #451a03 !important;
+    color: #fde68a !important;
+  }
+  .dark .badge.bg-green-100,
+  .dark .badge.bg-emerald-100,
+  .dark .badge[class*="completed" i] {
+    background-color: #052e16 !important;
+    color: #86efac !important;
+  }
+
+  /* Subtle scrollbar */
+  .dark ::-webkit-scrollbar-track {
+    background: #1c1917;
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background: #44403c;
+    border-radius: 9999px;
+  }
+}
+
+/* =========================================================
+   Print Styles (Identical crisp Light Mode in every theme)
+   ========================================================= */
+@media print {
+  html,
+  body,
+  .inner-white-viewport,
+  .dark body,
+  .dark .inner-white-viewport,
+  .dark .card,
+  .dark header,
+  .dark footer,
+  .dark thead,
+  .dark tr,
+  .dark td,
+  .dark th {
+    background-color: #ffffff !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .dark h1,
+  .dark h2,
+  .dark h3,
+  .dark h4,
+  .dark p,
+  .dark span,
+  .dark strong,
+  .dark .text-muted {
+    color: #111827 !important;
+  }
+
+  .dark .card,
+  .dark table,
+  .dark th,
+  .dark td {
+    border-color: #e5e7eb !important;
+    box-shadow: none !important;
+  }
+}

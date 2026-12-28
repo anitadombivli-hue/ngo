@@ -151,11 +151,11 @@ export function AppShell({ view, onView, children }: ShellProps) {
         {/* Body Area */}
         <div className="flex-1 flex relative">
           {/* Desktop Floating Pill Sidebar (Smooth 60fps scroll follow, zero jiggle) */}
-          <aside className="hidden md:block print:hidden w-20 shrink-0 z-20">
+         <aside className="hidden md:block print:hidden w-16 shrink-0 z-16">
             <nav
               ref={pillRef}
               style={{ transform: 'translate3d(0, -50%, 0)' }}
-              className="fixed top-1/2 left-6 lg:left-8 flex flex-col items-center gap-3 bg-[#001CE8] text-white py-4 px-2.5 rounded-full shadow-lg will-change-transform"
+              className="fixed top-1/2 left-4 flex flex-col items-center gap-3 bg-[#001CE8] text-white py-4 px-2.5 rounded-full shadow-lg will-change-transform"
             >
               {items.map((n) => {
                 const Icon = n.icon;
@@ -219,7 +219,9 @@ export function AppShell({ view, onView, children }: ShellProps) {
           )}
 
           {/* Main View Area */}
-          <main className="flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">{children}</main>
+          <main className="flex-1 min-w-0 overflow-x-hidden px-4 sm:px-6 py-4 sm:py-6">
+  {children}
+</main>
         </div>
 
         {/* Footer */}
