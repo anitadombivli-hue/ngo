@@ -27,7 +27,7 @@ import {
   evaluateSandwichRule,
   todayIso,
   validateLeaveApplication,
-} from '../lib/leavePolicy';
+} from '../lib/leavepolicy';
 import type { LeaveBalances, LeaveInput, LeaveRequest, LeaveStatus, LeaveType, User } from '../types';
 
 const STATUS_FILTERS: ('All' | LeaveStatus)[] = ['All', 'Pending', 'Approved', 'Rejected'];
@@ -133,10 +133,14 @@ export function LeaveScreen() {
               : 'Track your leave balances and submit or review leave applications.'}
           </p>
         </div>
-        <button type="button" onClick={() => setFormOpen(true)} className="btn-primary">
-          <Plus size={18} />
-          <span>Apply for Leave</span>
-        </button>
+       <button
+  type="button"
+  onClick={() => setFormOpen(true)}
+  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-orange-500 text-white hover:bg-orange-600 active:bg-orange-700 shadow-sm transition-colors cursor-pointer whitespace-nowrap self-start sm:self-auto"
+>
+  <Plus size={18} />
+  <span>Apply for Leave</span>
+</button>
       </div>
 
       {/* Leave Balances Grid */}
@@ -214,14 +218,16 @@ export function LeaveScreen() {
         <h2 className="text-lg font-heading font-semibold text-charcoal">
           {canApprove ? 'All Leave Requests' : 'Your Leave Requests'}
         </h2>
-        <div className="flex items-center gap-1.5 bg-inputbg p-1 rounded-xl border border-border">
+        <div className="flex items-center gap-2 overflow-x-auto">
           {STATUS_FILTERS.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => setStatusFilter(s)}
-              className={`pill-tab !px-3.5 !py-1.5 !text-xs ${
-                statusFilter === s ? 'pill-tab-active' : 'pill-tab-inactive'
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                statusFilter === s
+                  ? 'bg-charcoal text-white border border-charcoal'
+                  : 'bg-white text-muted border border-border hover:bg-stone-50'
               }`}
             >
               {s}
@@ -680,11 +686,19 @@ function LeaveFormModal({
           </div>
         )}
 
-        <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="btn-secondary">
+        <div className="flex items-center justify-end gap-3 pt-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2.5 rounded-full text-sm font-semibold border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700 transition-colors cursor-pointer"
+          >
             Cancel
           </button>
-          <button type="submit" disabled={submitting} className="btn-primary">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full text-sm font-semibold bg-orange-500 text-white hover:bg-orange-600 active:bg-orange-700 disabled:opacity-60 disabled:cursor-not-allowed shadow-sm transition-colors cursor-pointer"
+          >
             <Check size={16} />
             <span>{submitting ? 'Submitting…' : 'Submit Request'}</span>
           </button>

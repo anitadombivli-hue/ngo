@@ -5,12 +5,12 @@ import {
   ListTodo,
   TrendingUp,
   FileBarChart2,
-  CalendarDays,
   Users,
   Settings,
   LogOut,
   Menu,
   X,
+  CalendarDays,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../auth';
@@ -19,7 +19,8 @@ import { roleBadgeClass, roleLabel } from '../lib/format';
 import type { Role } from '../types';
 import { SettingsScreen } from './SettingsScreen';
 
-export type View = 'dashboard' | 'projects' | 'tasks' | 'leave' | 'progress' | 'reports' | 'settings' | 'password' | 'users';
+
+export type View = 'dashboard' | 'projects' | 'tasks' |'leave'| 'progress' | 'reports' | 'settings' | 'password' | 'users';
 
 interface NavItem {
   id: View;

@@ -260,7 +260,11 @@ export function TasksScreen() {
           <p className="text-sm text-muted mt-0.5">Track and manage tasks across your projects.</p>
         </div>
         {canManage && (
-          <button type="button" onClick={openCreate} className="btn-primary self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-orange-500 text-white hover:bg-orange-600 active:bg-orange-700 shadow-sm transition-colors cursor-pointer whitespace-nowrap self-start sm:self-auto"
+          >
             <Plus size={18} /> New Task
           </button>
         )}

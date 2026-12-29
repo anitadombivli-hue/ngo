@@ -9,7 +9,7 @@ import { DashboardScreen } from './screens/DashboardScreen';
 import { ProjectsScreen } from './screens/ProjectsScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
 import { TasksScreen } from './screens/TasksScreen';
-import { LeaveScreen } from './screens/LeaveScreen';
+import { LeaveScreen } from './screens/LeaveScreen.tsx'
 import { ProgressScreen } from './screens/ProgressScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { PasswordScreen } from './screens/PasswordScreen';
