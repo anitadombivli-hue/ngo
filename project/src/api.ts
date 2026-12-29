@@ -6,10 +6,16 @@ import type {
   TaskInput,
   Coordinator,
   TaskRemark,
+  LeaveRequest,
+  LeaveInput,
+  LeaveBalances,
+  LeaveStatus,
   ApiError,
 } from './types';
 
-export const API_URL = 'https://sevavardhini-backend.onrender.com';
+export const API_URL =
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ||
+  'https://sevavardhini-backend.onrender.com';
 
 const USE_MOCK = true; // Flip to false once the backend finishes the registration endpoints
 
@@ -86,7 +92,9 @@ export function setOnUnauthorized(fn: () => void): void {
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   body?: unknown;
+  // When true, do not send Authorization header (used by login).
   noAuth?: boolean;
+  // When true, a 401 is not treated as session-expiry (used by /auth/me restore).
   tolerate401?: boolean;
   query?: Record<string, string | number | undefined>;
 }
@@ -351,6 +359,27 @@ export const api = {
     },
     addRemark(id: number | string, remark: string): Promise<{ success: boolean; remark?: TaskRemark }> {
       return request(`/api/tasks/${id}/remarks`, { method: 'POST', body: { remark } });
+    },
+  },
+
+  leaves: {
+    list(params?: { status?: LeaveStatus }): Promise<{ success: boolean; leaves: LeaveRequest[] }> {
+      return request('/api/leaves', { query: params });
+    },
+    balances(): Promise<{ success: boolean; balances: LeaveBalances }> {
+      return request('/api/leaves/balances');
+    },
+    apply(input: LeaveInput): Promise<{ success: boolean; leave: LeaveRequest }> {
+      return request('/api/leaves', { method: 'POST', body: input });
+    },
+    updateStatus(
+      id: number | string,
+      status: 'Approved' | 'Rejected',
+    ): Promise<{ success: boolean; leave: LeaveRequest }> {
+      return request(`/api/leaves/${id}/status`, { method: 'PATCH', body: { status } });
+    },
+    cancel(id: number | string): Promise<MessageResponse> {
+      return request(`/api/leaves/${id}`, { method: 'DELETE' });
     },
   },
 };

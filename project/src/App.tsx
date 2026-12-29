@@ -9,6 +9,7 @@ import { DashboardScreen } from './screens/DashboardScreen';
 import { ProjectsScreen } from './screens/ProjectsScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
 import { TasksScreen } from './screens/TasksScreen';
+import { LeaveScreen } from './screens/LeaveScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { PasswordScreen } from './screens/PasswordScreen';
@@ -50,6 +51,7 @@ function Workspace() {
       {activeView === 'dashboard' && <DashboardScreen onView={setView} />}
       {activeView === 'projects' && <ProjectsScreen />}
       {activeView === 'tasks' && <TasksScreen />}
+      {activeView === 'leave' && <LeaveScreen />}
       {activeView === 'progress' && <ProgressScreen />}
       {activeView === 'reports' && <ReportsScreen />}
       {activeView === 'users' && <UsersScreen />}

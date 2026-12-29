@@ -1,10 +1,18 @@
 export type Role = 'Admin' | 'Project_Manager' | 'Coordinator';
 
+export type EmploymentType = 'permanent' | 'probation' | 'contract';
+export type Gender = 'male' | 'female' | 'other';
+
 export interface User {
   user_id: number;
   user_name: string;
   email: string;
   role: Role;
+  user_created_at?: string;
+  joined_date?: string | null;
+  gender?: Gender | null;
+  employment_type?: EmploymentType;
+  contract_working_days?: number;
 }
 
 export type ProjectStatus = 'Planning' | 'Ongoing' | 'Completed';
@@ -91,4 +99,85 @@ export interface TaskRemark {
 export interface ApiError {
   message: string;
   errors?: Record<string, string> | string[];
+}
+
+export type LeaveType =
+  | 'Casual Leave'
+  | 'Sick Leave'
+  | 'Earned Leave'
+  | 'Short Leave'
+  | 'Maternity Leave'
+  | 'Paternity Leave'
+  | 'Unpaid Leave';
+
+export type LeaveStatus = 'Pending' | 'Approved' | 'Rejected';
+
+export interface LeaveRequest {
+  leave_id: number;
+  user_id: number;
+  user_name?: string;
+  email?: string;
+  user_role?: Role;
+  leave_type: LeaveType;
+  from_date: string;
+  to_date: string;
+  duration: number;
+  is_half_day: boolean;
+  half_day_session?: 'First Half' | 'Second Half' | null;
+  is_pre_sanctioned: boolean;
+  has_medical_cert: boolean;
+  child_birth_date?: string | null;
+  reason: string;
+  status: LeaveStatus;
+  reviewed_by?: number | null;
+  reviewed_by_name?: string | null;
+  reviewed_at?: string | null;
+  created_at?: string;
+}
+
+export interface LeaveInput {
+  leave_type: LeaveType;
+  from_date: string;
+  to_date: string;
+  is_half_day?: boolean;
+  half_day_session?: 'First Half' | 'Second Half' | null;
+  is_pre_sanctioned?: boolean;
+  has_medical_cert?: boolean;
+  child_birth_date?: string | null;
+  reason: string;
+}
+
+export interface LeaveQuotaBalance {
+  entitled: number;
+  used: number;
+  balance: number;
+  cap: number;
+}
+
+export interface LeaveBalances {
+  isProbation: boolean;
+  isContract: boolean;
+  yearsWorked: number;
+  noEncashment: boolean;
+  CL: LeaveQuotaBalance;
+  SL: LeaveQuotaBalance;
+  EL: LeaveQuotaBalance;
+  shortLeave: {
+    monthlyLimit: number;
+    usedThisMonth: number;
+    remainingThisMonth: number;
+  };
+  ML: {
+    eligible: boolean;
+    daysOnRolls: number;
+    totalDays: number;
+    used: number;
+    balance: number;
+  };
+  PL: {
+    eligible: boolean;
+    totalDays: number;
+    used: number;
+    balance: number;
+  };
 }

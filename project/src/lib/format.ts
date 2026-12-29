@@ -1,4 +1,4 @@
-import type { ProjectStatus, TaskStatus, TaskPriority, Role } from '../types';
+import type { ProjectStatus, TaskStatus, TaskPriority, Role, LeaveStatus } from '../types';
 
 export function roleLabel(role: Role): string {
   if (role === 'Project_Manager') return 'Project Manager';
@@ -53,4 +53,10 @@ export function durationDays(start: string | null | undefined, end: string | nul
 export function progressPercent(completed: number, total: number): number {
   if (total <= 0) return 0;
   return Math.round((completed / total) * 100);
+}
+
+export function leaveStatusBadgeClass(status: LeaveStatus): string {
+  if (status === 'Approved') return 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+  if (status === 'Rejected') return 'bg-red-50 text-red-700 border border-red-200';
+  return 'bg-cream text-saffron border border-saffron/40';
 }
