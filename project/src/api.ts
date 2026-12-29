@@ -192,15 +192,21 @@ export const api = {
         body: { current_password, new_password },
       });
     },
-    checkInvite(token: string): Promise<{ success: boolean; name: string; email: string }> {
-      if (USE_MOCK) {
-        if (token === 'expired') {
-          return Promise.reject(new ApiRequestError('This invite link has expired or already been used.', 400));
-        }
-        return Promise.resolve({ success: true, name: 'Aarin', email: 'aarin@sevavardhini.org' });
-      }
-      return request(`/api/auth/invite/${encodeURIComponent(token)}`, { noAuth: true });
-    },
+   checkInvite(token: string): Promise<{ success: boolean; name: string; email: string }> {
+  if (USE_MOCK) {
+    if (token === 'expired') {
+      return Promise.reject(new ApiRequestError('This invite link has expired or already been used.', 400));
+    }
+    const raw = localStorage.getItem('mockInvites');
+    const invites: Record<string, { name: string; email: string }> = raw ? JSON.parse(raw) : {};
+    const match = invites[token];
+    if (match) {
+      return Promise.resolve({ success: true, name: match.name, email: match.email });
+    }
+    return Promise.reject(new ApiRequestError('This invite link is invalid or expired.', 400));
+  }
+  return request(`/api/auth/invite/${encodeURIComponent(token)}`, { noAuth: true });
+},
     setPassword(token: string, password: string): Promise<MessageResponse> {
       if (USE_MOCK) {
         return Promise.resolve({ success: true, message: 'Password set successfully. You can now sign in.' });
@@ -235,11 +241,18 @@ export const api = {
           has_password: false,
         };
         mockUsers = [newUser, ...mockUsers];
+
+        const token = `mock-${newUser.user_id}`;
+        const raw = localStorage.getItem('mockInvites');
+        const invites = raw ? JSON.parse(raw) : {};
+        invites[token] = { name: newUser.name, email: newUser.email };
+        localStorage.setItem('mockInvites', JSON.stringify(invites));
+
         const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
         return Promise.resolve({
           success: true,
           user: newUser,
-          inviteLink: `${window.location.origin}/set-password?token=mock-${newUser.user_id}`,
+          inviteLink: `${window.location.origin}/set-password?token=${token}`,
           expiresAt,
         });
       }

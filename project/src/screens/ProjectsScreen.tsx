@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../auth';
 import { api, ApiRequestError } from '../api';
-import { usePortfolio, progressForProject } from '../usePortfolio';
+import { usePortfolio } from '../usePortfolio';
 import { useToast } from '../components/Toast';
 import { confirm } from '../components/Confirm';
 import { InlineLoader, ErrorState, EmptyState } from '../components/Feedback';
@@ -27,7 +27,7 @@ const STATUS_ORDER: Record<ProjectStatus, number> = { Ongoing: 0, Planning: 1, C
 export function ProjectsScreen() {
   const { user } = useAuth();
   const { notify } = useToast();
-  const { projects, tasks, loading, error, reload } = usePortfolio();
+  const { projects, loading, error, reload } = usePortfolio();
   const isAdmin = user?.role === 'Admin';
   const isPM = user?.role === 'Project_Manager';
   const canCreate = isAdmin || isPM;
@@ -178,7 +178,7 @@ export function ProjectsScreen() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {filtered.map((p) => {
-            const pct = progressForProject(p.pro_id, tasks);
+            
             return (
               <div key={p.pro_id} className="card p-6 flex flex-col justify-between">
                 <div>
@@ -219,21 +219,15 @@ export function ProjectsScreen() {
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-border/70">
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="font-semibold text-charcoal">{pct}% Delivery</span>
-                    <span className="text-muted">
-                      {formatDate(p.start_date)} → {formatDate(p.end_date)}
-                      {durationDays(p.start_date, p.end_date) !== null &&
-                        ` (${durationDays(p.start_date, p.end_date)} days)`}
-                    </span>
-                  </div>
-                  <div className="w-full bg-cream h-2.5 rounded-full overflow-hidden border border-border">
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{ width: `${pct}%`, backgroundColor: pct === 100 ? '#F47B20' : '#F9B233' }}
-                    />
-                  </div>
+               <div className="pt-4 border-t border-border/70">
+  <div className="flex items-center justify-between text-xs mb-1.5">
+    <span className="text-muted">
+      {formatDate(p.start_date)} → {formatDate(p.end_date)}
+      {durationDays(p.start_date, p.end_date) !== null &&
+        ` (${durationDays(p.start_date, p.end_date)} days)`}
+    </span>
+  </div>
+                 
                   <div className="mt-3 flex items-center gap-2">
                     <button
                       type="button"
@@ -295,9 +289,9 @@ function ProjectDetailModal({
   onEdit: (p: Project) => void;
 }) {
   const { user } = useAuth();
-  const { tasks } = usePortfolio();
+
   if (!project) return null;
-  const pct = progressForProject(project.pro_id, tasks);
+ 
   const canEdit = user?.role === 'Admin' || user?.role === 'Project_Manager';
 
   return (
@@ -337,15 +331,7 @@ function ProjectDetailModal({
           </div>
         </div>
 
-        <div>
-          <p className="text-xs text-muted mb-2">Delivery Progress ({pct}%)</p>
-          <div className="w-full bg-cream h-3 rounded-full overflow-hidden border border-border">
-            <div
-              className="h-full rounded-full transition-all duration-500"
-              style={{ width: `${pct}%`, backgroundColor: pct === 100 ? '#F47B20' : '#F9B233' }}
-            />
-          </div>
-        </div>
+       
 
         {project.partner_organisations && project.partner_organisations.length > 0 && (
           <div>

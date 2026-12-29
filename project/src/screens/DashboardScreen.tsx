@@ -81,6 +81,7 @@ export function DashboardScreen({ onView }: Props) {
       accent: 'text-saffron',
       bg: 'bg-cream',
       onClick: () => onView('projects'),
+      valueColor: '#fb923c',
     },
     {
       label: 'Completed Projects',
@@ -90,6 +91,7 @@ export function DashboardScreen({ onView }: Props) {
       accent: 'text-emerald-600',
       bg: 'bg-emerald-50',
       onClick: () => onView('projects'),
+      valueColor: '#34d399',
     },
     {
       label: 'Tasks Completed',
@@ -99,6 +101,7 @@ export function DashboardScreen({ onView }: Props) {
       accent: 'text-golden',
       bg: 'bg-cream',
       onClick: () => onView('tasks'),
+      valueColor: '#fbbf24',
     },
     {
       label: 'In Progress',
@@ -108,6 +111,8 @@ export function DashboardScreen({ onView }: Props) {
       accent: 'text-[#001CE8]',
       bg: 'bg-blue-50',
       onClick: () => onView('tasks'),
+      valueColor: '#60a5fa',
+
     },
     {
       label: 'Delayed Tasks',
@@ -117,6 +122,7 @@ export function DashboardScreen({ onView }: Props) {
       accent: 'text-red-600',
       bg: 'bg-red-50',
       onClick: () => setDelayedOpen(true),
+      valueColor: '#ef4444',
     },
   ];
 
@@ -165,7 +171,12 @@ export function DashboardScreen({ onView }: Props) {
                 </span>
               </div>
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl sm:text-4xl font-bold font-body text-charcoal">{c.value}</span>
+               <span
+  className="text-3xl sm:text-4xl font-bold font-body"
+  style={{ color: c.valueColor }}
+>
+  {c.value}
+</span>
                 <span className="text-xs font-semibold text-saffron uppercase tracking-wider">{c.sub}</span>
               </div>
             </button>
@@ -207,7 +218,7 @@ export function DashboardScreen({ onView }: Props) {
               const pct = Math.round((bar.count / stats.totalTasks) * 100);
               return (
                 <div key={bar.label} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-sm">
+                  <div className="flex items-center justify-between text-base">
                     <div className="flex items-center gap-2">
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -216,11 +227,11 @@ export function DashboardScreen({ onView }: Props) {
                       <span className="font-medium text-charcoal">{bar.label}</span>
                     </div>
                     <span className="font-sans font-semibold text-charcoal tabular-nums">
-                      {bar.count}{' '}
-                      <span className="text-xs text-muted font-normal">
-                        ({pct}% of {stats.totalTasks})
-                      </span>
-                    </span>
+  {pct}%{' '}
+  <span className="text-sm text-muted font-normal">
+    ({bar.count} of {stats.totalTasks})
+  </span>
+</span>
                   </div>
                   <div className="w-full h-3 rounded-full bg-cream overflow-hidden border border-border/60">
                     <div

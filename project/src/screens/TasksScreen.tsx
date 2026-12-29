@@ -55,33 +55,9 @@ function isTaskOverdue(t: Task): boolean {
   return !Number.isNaN(due.getTime()) && due.getTime() < Date.now();
 }
 
-function AnimatedTick({ checked }: { checked: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={3}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={`h-3.5 w-3.5 transition-all duration-200 ${
-        checked ? 'opacity-100 scale-100' : 'opacity-0 scale-50'
-      }`}
-    >
-      <polyline
-        points="20 6 9 17 4 12"
-        style={{
-          strokeDasharray: 24,
-          strokeDashoffset: checked ? 0 : 24,
-          transition: 'stroke-dashoffset 250ms ease-out',
-        }}
-      />
-    </svg>
-  );
-}
-
 export function TasksScreen() {
   const { user } = useAuth();
+  const canUploadPhoto = user?.role === 'Coordinator'; // Project Officer only
   const { notify } = useToast();
   const { tasks, projects, loading, error, reload } = usePortfolio();
   const isAdmin = user?.role === 'Admin';
@@ -96,7 +72,6 @@ export function TasksScreen() {
   const [editing, setEditing] = useState<Task | null>(null);
 
   const [optimisticStatuses, setOptimisticStatuses] = useState<Record<number, TaskStatus>>({});
-  const [animatingId, setAnimatingId] = useState<number | null>(null);
 
   const [overdueTarget, setOverdueTarget] = useState<{ task: Task; nextStatus: TaskStatus } | null>(null);
   const [overdueReason, setOverdueReason] = useState('');
@@ -136,9 +111,8 @@ export function TasksScreen() {
     });
   }, [displayTasks, statusFilter, priorityFilter, projectFilter, query]);
 
-  async function cycleStatus(task: Task) {
-    const next: TaskStatus =
-      task.task_status === 'Pending' ? 'In_Progress' : task.task_status === 'In_Progress' ? 'Completed' : 'Pending';
+  async function changeStatus(task: Task, next: TaskStatus) {
+    if (next === task.task_status) return;
 
     const isOfficer = user?.role === 'Coordinator';
     if (isOfficer && isTaskOverdue(task)) {
@@ -149,10 +123,6 @@ export function TasksScreen() {
     }
 
     setOptimisticStatuses((prev) => ({ ...prev, [task.task_id]: next }));
-    if (next === 'Completed') {
-      setAnimatingId(task.task_id);
-      setTimeout(() => setAnimatingId((curr) => (curr === task.task_id ? null : curr)), 350);
-    }
 
     try {
       await api.tasks.updateStatus(task.task_id, next);
@@ -279,7 +249,8 @@ export function TasksScreen() {
   const viewingEvidence = viewingTask ? evidenceMap[viewingTask.task_id] : undefined;
   const canUploadViewing =
     !!viewingTask &&
-    (canManage || (user?.role === 'Coordinator' && viewingTask.task_assigned_to === user?.user_id));
+    user?.role === 'Coordinator' &&
+    viewingTask.task_assigned_to === user?.user_id;
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -361,7 +332,6 @@ export function TasksScreen() {
             const isOfficer = user?.role === 'Coordinator';
             const canToggle = canManage || (isOfficer && t.task_assigned_to === user?.user_id);
             const showRemarks = isOfficer && t.task_assigned_to === user?.user_id;
-            const isPopping = animatingId === t.task_id;
             const evidence = evidenceMap[t.task_id];
 
             return (
@@ -372,30 +342,6 @@ export function TasksScreen() {
                 }`}
               >
                 <div className="flex items-start gap-3.5 flex-1">
-                  {canToggle ? (
-                    <button
-                      type="button"
-                      onClick={() => cycleStatus(t)}
-                      className={`mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all duration-200 cursor-pointer shrink-0 ${
-                        isCompleted
-                          ? 'bg-saffron border-saffron text-white'
-                          : 'border-border hover:border-saffron bg-white'
-                      } ${isPopping ? 'scale-125' : 'scale-100'}`}
-                      aria-label="Toggle task status"
-                      title="Cycle status: Pending → In Progress → Completed"
-                    >
-                      <AnimatedTick checked={isCompleted} />
-                    </button>
-                  ) : (
-                    <span
-                      className={`mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition-all duration-200 ${
-                        isCompleted ? 'bg-saffron border-saffron text-white' : 'border-border bg-white'
-                      }`}
-                    >
-                      <AnimatedTick checked={isCompleted} />
-                    </span>
-                  )}
-
                   <div className="flex-1 w-full">
                     <div className="flex flex-wrap items-center gap-2 mb-1">
                       <h4
@@ -439,9 +385,27 @@ export function TasksScreen() {
                 </div>
 
                 <div className="flex items-center gap-2 self-center">
-                  <span className={`badge transition-all duration-200 ${taskStatusBadgeClass(t.task_status)}`}>
-                    {taskStatusDisplay(t.task_status)}
-                  </span>
+                  <div className="flex flex-col items-start gap-0.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted pl-0.5">
+                      Status
+                    </span>
+                    {canToggle ? (
+                      <select
+                        value={t.task_status}
+                        onChange={(e) => changeStatus(t, e.target.value as TaskStatus)}
+                        className="w-auto mb-0 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-border bg-white text-charcoal cursor-pointer shrink-0"
+                        aria-label="Update task status"
+                      >
+                        <option value="Pending">Pending</option>
+                        <option value="In_Progress">In Progress</option>
+                        <option value="Completed">Completed</option>
+                      </select>
+                    ) : (
+                      <span className={`badge transition-all duration-200 ${taskStatusBadgeClass(t.task_status)}`}>
+                        {taskStatusDisplay(t.task_status)}
+                      </span>
+                    )}
+                  </div>
 
                   <button
                     type="button"
