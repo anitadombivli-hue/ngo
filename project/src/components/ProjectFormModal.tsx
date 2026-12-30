@@ -5,6 +5,7 @@ import { Spinner } from './Feedback';
 import { useToast } from './Toast';
 import { api, ApiRequestError } from '../api';
 import { usePortfolio } from '../usePortfolio';
+import { useLookups } from '../useLookups';
 import type { Project, ProjectInput, ProjectStatus, Coordinator } from '../types';
 import { useAuth } from '../auth';
 
@@ -16,30 +17,13 @@ interface Props {
 
 const STATUSES: ProjectStatus[] = ['Planning', 'Ongoing', 'Completed'];
 
-const DOMAIN_OPTIONS = [
-  'Education',
-  'Healthcare & Nutrition',
-  'Water & Sanitation',
-  'Livelihoods & Skill Development',
-  'Environment & Sustainability',
-  'Women Empowerment',
-  'Rural Development',
-  'Child Welfare',
-  'Disaster Relief',
-  'Other',
-];
-
-const DEFAULT_PARTNERS = [
-  'Sevavardhini',
-  'Local Gram Panchayat',
-  'District Administration',
-  'Community Health Center',
-];
+const ADD_NEW = '__add_new__';
 
 export function ProjectFormModal({ open, onClose, editing }: Props) {
   const { user } = useAuth();
   const { notify } = useToast();
-  const { projects, reload } = usePortfolio();
+  const { reload } = usePortfolio();
+  const { lookups, failed: lookupsFailed } = useLookups(open);
   const isAdmin = user?.role === 'Admin';
   const isPM = user?.role === 'Project_Manager';
   const canManageOfficers = isAdmin || isPM;
@@ -48,9 +32,9 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
   const [description, setDescription] = useState('');
   const [domainSelect, setDomainSelect] = useState('');
   const [customDomain, setCustomDomain] = useState('');
-  const [district, setDistrict] = useState('');
-  const [funder, setFunder] = useState('');
-  const [funderNA, setFunderNA] = useState(false);
+  const [location, setLocation] = useState('');
+  const [funderSelect, setFunderSelect] = useState('NA');
+  const [customFunder, setCustomFunder] = useState('');
   const [extraDetails, setExtraDetails] = useState('');
   const [status, setStatus] = useState<ProjectStatus>('Planning');
   const [startDate, setStartDate] = useState('');
@@ -59,7 +43,7 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
   const [coordinatorIds, setCoordinatorIds] = useState<number[]>([]);
 
   // Partner Organisations multi-select + "Add new"
-  const [availablePartners, setAvailablePartners] = useState<string[]>(DEFAULT_PARTNERS);
+  const [extraPartners, setExtraPartners] = useState<string[]>([]);
   const [selectedPartners, setSelectedPartners] = useState<string[]>([]);
   const [newPartner, setNewPartner] = useState('');
   const [showAddPartner, setShowAddPartner] = useState(false);
@@ -71,40 +55,30 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
 
-  // Collect any existing partner names from loaded projects so dropdown stays populated
-  useEffect(() => {
-    if (!open) return;
-    const fromProjects = projects.flatMap((p) => p.partner_organisations ?? []);
-    const merged = Array.from(new Set([...DEFAULT_PARTNERS, ...fromProjects])).filter(Boolean);
-    setAvailablePartners(merged);
-  }, [open, projects]);
+  // Options = what the backend has, plus anything just typed or already on this project
+  const domainOptions = Array.from(
+    new Set([...lookups.domains, ...(editing?.pro_domain ? [editing.pro_domain] : [])]),
+  );
+  const funderOptions = Array.from(
+    new Set([...lookups.funders, ...(editing?.pro_funder ? [editing.pro_funder] : [])]),
+  );
+  const availablePartners = Array.from(
+    new Set([...lookups.partners.map((p) => p.partner_name), ...extraPartners, ...selectedPartners]),
+  );
 
   useEffect(() => {
     if (!open) return;
     if (editing) {
       setTitle(editing.pro_title);
       setDescription(editing.pro_description);
-      if (DOMAIN_OPTIONS.includes(editing.pro_domain)) {
-        setDomainSelect(editing.pro_domain);
-        setCustomDomain('');
-      } else if (editing.pro_domain) {
-        setDomainSelect('Other');
-        setCustomDomain(editing.pro_domain);
-      } else {
-        setDomainSelect('');
-        setCustomDomain('');
-      }
-      setDistrict(editing.district ?? '');
+      setDomainSelect(editing.pro_domain ?? '');
+      setCustomDomain('');
+      setLocation(editing.pro_location ?? '');
       const existingFunder = editing.pro_funder?.trim() ?? '';
-      if (existingFunder.toUpperCase() === 'NA') {
-        setFunder('NA');
-        setFunderNA(true);
-      } else {
-        setFunder(existingFunder);
-        setFunderNA(false);
-      }
-      setExtraDetails(editing.extra_details ?? '');
-      setSelectedPartners(editing.partner_organisations ?? []);
+      setFunderSelect(existingFunder || 'NA');
+      setCustomFunder('');
+      setExtraDetails(editing.pro_details ?? '');
+      setSelectedPartners(editing.partners ?? []);
       setStatus(editing.pro_status);
       setStartDate(editing.start_date);
       setEndDate(editing.end_date);
@@ -115,9 +89,9 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
       setDescription('');
       setDomainSelect('');
       setCustomDomain('');
-      setDistrict('');
-      setFunder('');
-      setFunderNA(false);
+      setLocation('');
+      setFunderSelect('NA');
+      setCustomFunder('');
       setExtraDetails('');
       setSelectedPartners([]);
       setStatus('Planning');
@@ -127,6 +101,7 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
       setCoordinatorIds([]);
     }
     setNewPartner('');
+    setExtraPartners([]);
     setShowAddPartner(false);
     setErrors({});
     setFormError('');
@@ -169,12 +144,16 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
   const handleAddPartner = () => {
     const trimmed = newPartner.trim();
     if (!trimmed) return;
-    if (!availablePartners.includes(trimmed)) {
-      setAvailablePartners((prev) => [...prev, trimmed]);
+    // N/A means "no partner": nothing to add
+    if (/^n\.?\/?a\.?$/i.test(trimmed)) {
+      setNewPartner('');
+      setShowAddPartner(false);
+      return;
     }
-    if (!selectedPartners.includes(trimmed)) {
-      setSelectedPartners((prev) => [...prev, trimmed]);
-    }
+    const existing = availablePartners.find((p) => p.toLowerCase() === trimmed.toLowerCase());
+    const name = existing ?? trimmed;
+    if (!existing) setExtraPartners((prev) => [...prev, name]);
+    if (!selectedPartners.includes(name)) setSelectedPartners((prev) => [...prev, name]);
     setNewPartner('');
     setShowAddPartner(false);
   };
@@ -189,9 +168,18 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
       return;
     }
 
-    const finalDomain = domainSelect === 'Other' ? customDomain.trim() : domainSelect.trim();
+    const finalDomain = domainSelect === ADD_NEW ? customDomain.trim() : domainSelect.trim();
     if (!finalDomain) {
       setErrors((p) => ({ ...p, pro_domain: 'Please select or enter a domain.' }));
+      return;
+    }
+    if (!location.trim()) {
+      setErrors((p) => ({ ...p, pro_location: 'Location is required.' }));
+      return;
+    }
+    const finalFunder = funderSelect === ADD_NEW ? customFunder.trim() : funderSelect;
+    if (funderSelect === ADD_NEW && !finalFunder) {
+      setErrors((p) => ({ ...p, pro_funder: 'Enter the CSR / funding company name, or choose N/A.' }));
       return;
     }
 
@@ -200,13 +188,13 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
       pro_title: title.trim(),
       pro_description: description.trim(),
       pro_domain: finalDomain,
-      pro_funder: funderNA ? 'NA' : funder.trim(),
+      pro_funder: finalFunder || 'NA',
       pro_status: status,
       start_date: startDate,
       end_date: endDate,
-      district: district.trim(),
-      partner_organisations: selectedPartners,
-      extra_details: extraDetails.trim(),
+      pro_location: location.trim(),
+      partners: selectedPartners,
+      pro_details: extraDetails.trim(),
     };
 
     if (isAdmin && managedBy !== '') {
@@ -269,7 +257,7 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
           {errors.pro_description && <p className="field-error">{errors.pro_description}</p>}
         </div>
 
-        {/* Domain Dropdown + District */}
+        {/* Domain Dropdown + Location */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="field-label">Domain</label>
@@ -280,16 +268,17 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
               required
             >
               <option value="">Select a domain…</option>
-              {DOMAIN_OPTIONS.map((d) => (
+              {domainOptions.map((d) => (
                 <option key={d} value={d}>
                   {d}
                 </option>
               ))}
+              <option value={ADD_NEW}>+ Add new domain…</option>
             </select>
-            {domainSelect === 'Other' && (
+            {domainSelect === ADD_NEW && (
               <input
                 className="field-input mt-2"
-                placeholder="Specify custom domain"
+                placeholder="Name of the new domain"
                 value={customDomain}
                 onChange={(e) => setCustomDomain(e.target.value)}
               />
@@ -298,43 +287,44 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
           </div>
 
           <div>
-            <label className="field-label">District</label>
+            <label className="field-label">Location *</label>
             <input
               className="field-input"
-              placeholder="e.g. Thane, Pune, Nashik"
-              value={district}
-              onChange={(e) => setDistrict(e.target.value)}
+              placeholder="e.g. Thane, Shahapur village, Pune"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              maxLength={150}
+              required
             />
-            {errors.district && <p className="field-error">{errors.district}</p>}
+            {errors.pro_location && <p className="field-error">{errors.pro_location}</p>}
           </div>
         </div>
 
         {/* Optional CSR with NA toggle + Status */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="field-label mb-0">CSR / Funding Company</label>
-              <label className="inline-flex items-center gap-1.5 text-xs text-muted cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={funderNA}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setFunderNA(checked);
-                    setFunder(checked ? 'NA' : '');
-                  }}
-                  className="rounded border-border text-saffron focus:ring-saffron"
-                />
-                <span>Mark as NA</span>
-              </label>
-            </div>
-            <input
-              className="field-input disabled:bg-cream/60 disabled:text-muted"
-              placeholder="Optional (or mark as NA)"
-              value={funderNA ? 'NA' : funder}
-              disabled={funderNA}
-              onChange={(e) => setFunder(e.target.value)}
-            />
+            <label className="field-label">CSR / Funding Company (optional)</label>
+            <select
+              className="field-select"
+              value={funderSelect}
+              onChange={(e) => setFunderSelect(e.target.value)}
+            >
+              {funderOptions.map((f) => (
+                <option key={f} value={f}>
+                  {f === 'NA' ? 'N/A' : f}
+                </option>
+              ))}
+              <option value={ADD_NEW}>+ Add new…</option>
+            </select>
+            {funderSelect === ADD_NEW && (
+              <input
+                className="field-input mt-2"
+                placeholder="Name of the CSR / funding company"
+                value={customFunder}
+                onChange={(e) => setCustomFunder(e.target.value)}
+                maxLength={150}
+              />
+            )}
             {errors.pro_funder && <p className="field-error">{errors.pro_funder}</p>}
           </div>
 
@@ -357,7 +347,7 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
         {/* Partner Organisations Multi-Select with Add New */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="field-label mb-0">Partner Organisations</label>
+            <label className="field-label mb-0">Partnering Organisations (optional, N/A if none)</label>
             <button
               type="button"
               onClick={() => setShowAddPartner((prev) => !prev)}
@@ -457,12 +447,13 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
 
         {/* Extra Details */}
         <div>
-          <label className="field-label">Extra Details (Optional)</label>
+          <label className="field-label">Other Details (Optional)</label>
           <textarea
             className="field-input min-h-[72px] resize-y"
             placeholder="Any additional notes, locations, target beneficiaries, or implementation details"
             value={extraDetails}
             onChange={(e) => setExtraDetails(e.target.value)}
+            maxLength={2000}
           />
         </div>
 
@@ -525,6 +516,12 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
               </div>
             )}
             {errors.coordinator_ids && <p className="field-error">{errors.coordinator_ids}</p>}
+          </div>
+        )}
+
+        {lookupsFailed && (
+          <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
+            Could not load the dropdown options from the server. You can still add new ones by typing.
           </div>
         )}
 
