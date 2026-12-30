@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   FolderKanban,
   FolderCheck,
@@ -19,7 +19,8 @@ import {
   formatDate,
   roleLabel,
 } from '../lib/format';
-import type { Project, Task } from '../types';
+import type { DelayedOverview, Project, Task } from '../types';
+import { api } from '../api';
 import type { View } from './AppShell';
 
 interface Props {
@@ -37,6 +38,25 @@ export function DashboardScreen({ onView }: Props) {
   const { projects, tasks, loading, error, reload } = usePortfolio();
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [delayedOpen, setDelayedOpen] = useState(false);
+  const [delayedData, setDelayedData] = useState<DelayedOverview | null>(null);
+  const [delayedLoading, setDelayedLoading] = useState(false);
+  const [delayedError, setDelayedError] = useState('');
+
+  // The delayed overview and its "common reasons" chart come from the backend
+  useEffect(() => {
+    if (!delayedOpen) return;
+    let active = true;
+    setDelayedLoading(true);
+    setDelayedError('');
+    api.progress
+      .delayed()
+      .then((res) => active && setDelayedData(res))
+      .catch((err) => active && setDelayedError(err instanceof Error ? err.message : 'Could not load delayed tasks'))
+      .finally(() => active && setDelayedLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [delayedOpen]);
 
   const stats = useMemo(() => {
     const active = projects.filter((p) => p.pro_status !== 'Completed').length;
@@ -57,17 +77,8 @@ export function DashboardScreen({ onView }: Props) {
     [projects],
   );
 
-  // Aggregate common delay issues for the chart inside Delayed Overview
-  const delayIssues = useMemo(() => {
-    const counts = new Map<string, number>();
-    stats.delayed.forEach((t) => {
-      const reason = t.overdue_reason?.trim() || 'Reason Not Specified';
-      counts.set(reason, (counts.get(reason) ?? 0) + 1);
-    });
-    return Array.from(counts.entries())
-      .map(([reason, count]) => ({ reason, count }))
-      .sort((a, b) => b.count - a.count);
-  }, [stats.delayed]);
+  const delayIssues = delayedData?.reasons ?? [];
+  const delayedTasks: Task[] = delayedData?.tasks ?? [];
 
   if (loading) return <InlineLoader label="Loading your workspace…" />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
@@ -421,7 +432,11 @@ export function DashboardScreen({ onView }: Props) {
         size="lg"
       >
         <div className="space-y-6">
-          {stats.delayed.length === 0 ? (
+          {delayedLoading ? (
+            <InlineLoader label="Loading delayed tasks…" />
+          ) : delayedError ? (
+            <p className="text-sm text-red-700 py-8 text-center">{delayedError}</p>
+          ) : delayedTasks.length === 0 ? (
             <p className="text-sm text-muted py-8 text-center">
               Great news — there are currently no delayed tasks.
             </p>
@@ -434,7 +449,7 @@ export function DashboardScreen({ onView }: Props) {
                 </h3>
                 <div className="space-y-2.5">
                   {delayIssues.map((item) => {
-                    const pct = Math.round((item.count / stats.delayed.length) * 100);
+                    const pct = Math.round((item.count / delayedTasks.length) * 100);
                     return (
                       <div key={item.reason} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
@@ -457,7 +472,7 @@ export function DashboardScreen({ onView }: Props) {
 
               {/* Delayed Task List */}
               <div className="divide-y divide-border/60 rounded-xl border border-border overflow-hidden">
-                {stats.delayed.map((t) => (
+                {delayedTasks.map((t) => (
                   <div key={t.task_id} className="p-3.5 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <p className="text-sm font-medium text-charcoal">{t.task_title}</p>
@@ -465,10 +480,10 @@ export function DashboardScreen({ onView }: Props) {
                         {t.pro_title} • Project Officer: {t.assigned_to_name ?? 'Unassigned'} • Due{' '}
                         {formatDate(t.deadline)}
                       </p>
-                      {t.overdue_reason && (
+                      {(t.latest_reason || t.latest_remark) && (
                         <p className="text-[11px] text-red-700 mt-0.5">
-                          <strong>Reason:</strong> {t.overdue_reason}
-                          {t.overdue_remark ? ` — ${t.overdue_remark}` : ''}
+                          <strong>Reason:</strong> {t.latest_reason ?? 'No reason given'}
+                          {t.latest_remark ? ` — ${t.latest_remark}` : ''}
                         </p>
                       )}
                     </div>

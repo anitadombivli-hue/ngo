@@ -3,7 +3,7 @@ import { api, type ManagedUser } from '../api';
 import { useAuth } from '../auth';
 
 const roleLabel = (role: ManagedUser['role']) =>
-  role === 'Coordinator' ? 'Project Officer' : role;
+  role === 'Coordinator' ? 'Project Officer' : role === 'Project_Manager' ? 'Project Manager' : role;
 
 export function UsersScreen() {
   const { user: currentUser } = useAuth();
@@ -141,11 +141,14 @@ export function UsersScreen() {
             <tbody className="divide-y divide-gray-200 text-sm">
               {users.map((u) => {
                 const isSelf = currentUser?.user_id === u.user_id;
-                const status = !u.is_active
-                  ? { label: 'Deactivated', cls: 'bg-red-100 text-red-700' }
-                  : !u.has_password
-                    ? { label: 'Pending Setup', cls: 'bg-amber-100 text-amber-800' }
-                    : { label: 'Active', cls: 'bg-green-100 text-green-700' };
+                const status =
+                  u.status === 'Inactive'
+                    ? { label: 'Deactivated', cls: 'bg-red-100 text-red-700' }
+                    : u.status === 'Invited'
+                      ? { label: 'Pending Setup', cls: 'bg-amber-100 text-amber-800' }
+                      : u.status === 'Invite expired'
+                        ? { label: 'Link Expired', cls: 'bg-orange-100 text-orange-800' }
+                        : { label: 'Active', cls: 'bg-green-100 text-green-700' };
 
                 return (
                   <tr key={u.user_id} className="hover:bg-gray-50">
@@ -224,7 +227,7 @@ export function UsersScreen() {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
                 >
                   <option value="Coordinator">Project Officer</option>
-                  <option value="Project Manager">Project Manager</option>
+                  <option value="Project_Manager">Project Manager</option>
                   <option value="Admin">Admin</option>
                 </select>
               </div>
