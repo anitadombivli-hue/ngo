@@ -2,6 +2,25 @@
 @tailwind components;
 @tailwind utilities;
 
+.btn-blue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  border-radius: 0.75rem;
+  background-color: #60a5fa;
+  color: #ffffff;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-blue:hover { background-color: #3b82f6; }
+.btn-blue:disabled { opacity: 0.6; cursor: not-allowed; }
+
 .card {
   background-color: #ffffff;
   border: 1px solid #e7e5e4;

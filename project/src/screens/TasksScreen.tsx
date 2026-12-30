@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plus,
   Search,
@@ -27,18 +27,33 @@ import {
   priorityBadgeClass,
   formatDate,
 } from '../lib/format';
-import type { Task, TaskStatus, TaskPriority } from '../types';
+import type { Task, TaskStatus, TaskPriority, TaskPhoto } from '../types';
 
 const STATUS_FILTERS: ('All' | TaskStatus)[] = ['All', 'Pending', 'In_Progress', 'Completed'];
 const PRIORITY_FILTERS: ('All' | TaskPriority)[] = ['All', 'Low', 'Medium', 'High'];
 
 
-interface TaskEvidence {
-  photoUrl: string;
-  fileName: string;
-  latitude: number | null;
-  longitude: number | null;
-  capturedAt: string;
+// Shrinks camera photos (often several MB) to a JPEG of at most 1280px
+async function compressImage(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.75);
+}
+
+function getCoords(): Promise<{ latitude: number | null; longitude: number | null }> {
+  const none = { latitude: null, longitude: null };
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve(none);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+      () => resolve(none),
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  });
 }
 
 function isTaskOverdue(t: Task): boolean {
@@ -72,8 +87,9 @@ export function TasksScreen() {
   const [overdueRemark, setOverdueRemark] = useState('');
   const [savingOverdue, setSavingOverdue] = useState(false);
 
-  // Local photo + geotag storage (keyed by task_id) until backend upload endpoint is live
-  const [evidenceMap, setEvidenceMap] = useState<Record<number, TaskEvidence>>({});
+  // Photo + geotag of the task open in the details window (saved on the server)
+  const [evidence, setEvidence] = useState<TaskPhoto | null>(null);
+  const [photoLoading, setPhotoLoading] = useState(false);
   const [uploadingTaskId, setUploadingTaskId] = useState<number | null>(null);
   const [viewingTask, setViewingTask] = useState<Task | null>(null);
 
@@ -164,6 +180,31 @@ export function TasksScreen() {
     }
   }
 
+  const viewingId = viewingTask?.task_id;
+  const openTaskId = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    openTaskId.current = viewingId;
+    setEvidence(null);
+    if (!viewingId) return;
+    let active = true;
+    setPhotoLoading(true);
+    api.tasks
+      .getPhoto(viewingId)
+      .then((r) => {
+        if (active) setEvidence(r.photo);
+      })
+      .catch(() => {
+        if (active) notify('Could not load the photo.', 'error');
+      })
+      .finally(() => {
+        if (active) setPhotoLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [viewingId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function handlePhotoUpload(task: Task, file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
@@ -173,41 +214,17 @@ export function TasksScreen() {
 
     setUploadingTaskId(task.task_id);
     try {
-      const photoUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error('Could not read image'));
-        reader.readAsDataURL(file);
-      });
-
-      const coords = await new Promise<{ latitude: number | null; longitude: number | null }>((resolve) => {
-        if (!navigator.geolocation) {
-          resolve({ latitude: null, longitude: null });
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
-          () => resolve({ latitude: null, longitude: null }),
-          { enableHighAccuracy: true, timeout: 5000 }
-        );
-      });
-
-      const evidence: TaskEvidence = {
-        photoUrl,
-        fileName: file.name,
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        capturedAt: new Date().toISOString(),
-      };
-
-      setEvidenceMap((prev) => ({ ...prev, [task.task_id]: evidence }));
+      const [image, coords] = await Promise.all([compressImage(file), getCoords()]);
+      const res = await api.tasks.uploadPhoto(task.task_id, { image, ...coords });
+      if (openTaskId.current === task.task_id) setEvidence(res.photo);
       notify(
         coords.latitude !== null
-          ? 'Photo uploaded with GPS location!'
-          : 'Photo uploaded (location unavailable or denied).'
+          ? 'Photo saved with GPS location!'
+          : 'Photo saved (location unavailable or denied).'
       );
-    } catch {
-      notify('Failed to process photo.', 'error');
+      await reload();
+    } catch (err) {
+      notify(err instanceof ApiRequestError ? err.message : 'Failed to process photo.', 'error');
     } finally {
       setUploadingTaskId(null);
     }
@@ -242,7 +259,7 @@ export function TasksScreen() {
   if (loading) return <InlineLoader label="Loading tasks…" />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
 
-  const viewingEvidence = viewingTask ? evidenceMap[viewingTask.task_id] : undefined;
+  const viewingEvidence = evidence;
   const canUploadViewing =
     !!viewingTask &&
     user?.role === 'Coordinator' &&
@@ -259,7 +276,7 @@ export function TasksScreen() {
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-orange-500 text-white hover:bg-orange-600 active:bg-orange-700 shadow-sm transition-colors cursor-pointer whitespace-nowrap self-start sm:self-auto"
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-orange-600 transition-colors cursor-pointer self-start sm:self-auto"
           >
             <Plus size={18} /> New Task
           </button>
@@ -332,7 +349,6 @@ export function TasksScreen() {
             const isOfficer = user?.role === 'Coordinator';
             const canToggle = canManage || (isOfficer && t.task_assigned_to === user?.user_id);
             const showRemarks = isOfficer && t.task_assigned_to === user?.user_id;
-            const evidence = evidenceMap[t.task_id];
 
             return (
               <div
@@ -357,10 +373,10 @@ export function TasksScreen() {
                           <AlertTriangle size={11} /> Overdue
                         </span>
                       )}
-                      {evidence && (
+                      {t.has_photo && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
                           <Camera size={11} /> Photo Attached
-                          {evidence.latitude !== null ? ' • GPS' : ''}
+                          {t.photo_has_gps ? ' • GPS' : ''}
                         </span>
                       )}
                     </div>
@@ -494,7 +510,7 @@ export function TasksScreen() {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploadingTaskId === viewingTask.task_id}
-                    className="btn-primary text-xs px-3 py-1.5"
+                    className="btn-blue text-xs"
                   >
                     {uploadingTaskId === viewingTask.task_id ? (
                       <Spinner size={14} className="border-white border-t-transparent" />
@@ -506,19 +522,21 @@ export function TasksScreen() {
                 )}
               </div>
 
-              {viewingEvidence ? (
+              {photoLoading ? (
+                <p className="text-xs text-muted text-center py-4">Loading photo…</p>
+              ) : viewingEvidence ? (
                 <div className="space-y-3">
                   <img
-                    src={viewingEvidence.photoUrl}
-                    alt={viewingEvidence.fileName}
+                    src={viewingEvidence.image}
+                    alt="Field photo"
                     className="w-full max-h-72 object-cover rounded-xl border border-stone-200"
                   />
                   <div className="rounded-xl bg-stone-50 border border-stone-200 p-3 text-xs text-stone-700 space-y-1.5">
                     <div className="flex items-center gap-1.5">
                       <Clock size={14} className="text-stone-500" />
                       <span>
-                        <strong>Captured:</strong>{' '}
-                        {new Date(viewingEvidence.capturedAt).toLocaleString()}
+                        <strong>Uploaded:</strong>{' '}
+                        {new Date(viewingEvidence.captured_at).toLocaleString()}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">

@@ -532,10 +532,7 @@ export function ProjectFormModal({ open, onClose, editing }: Props) {
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="btn-secondary">
-            Cancel
-          </button>
-          <button type="submit" disabled={saving} className="btn-primary">
+          <button type="submit" disabled={saving} className="btn-blue">
             {saving ? <Spinner size={16} className="border-white border-t-transparent" /> : null}
             {editing ? 'Save Changes' : 'Create Project'}
           </button>

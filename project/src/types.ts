@@ -59,6 +59,8 @@ export type TaskStatus = 'Pending' | 'In_Progress' | 'Completed';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 
 export interface Task {
+  has_photo?: boolean;
+  photo_has_gps?: boolean;
   task_id: number;
   project_id: number;
   pro_title: string;
@@ -196,4 +198,10 @@ export interface LeaveBalances {
     used: number;
     balance: number;
   };
+}
+export interface TaskPhoto {
+  image: string;
+  latitude: number | null;
+  longitude: number | null;
+  captured_at: string;
 }

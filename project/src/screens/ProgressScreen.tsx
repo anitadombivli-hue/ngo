@@ -11,10 +11,9 @@ import {
   BarChart2,
 } from 'lucide-react';
 import { useAuth } from '../auth';
+import { API_URL } from '../api';
 
-const API_BASE =
-  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ||
-  'https://sevavardhini-backend.onrender.com/api';
+const API_BASE = `${API_URL}/api`;
 
 interface ProjectProgressItem {
   pro_id: number;
@@ -296,12 +295,12 @@ export function ProgressScreen() {
       if (!res.ok) {
         throw new Error(json.message || json.error || `Failed to load project breakdown (${res.status})`);
       }
-      const p = json.project ?? json;
+      // Project summary is in json.progress; the task lists sit next to it
       setDetail({
-        ...p,
-        completed_tasks_list: Array.isArray(p.completed_tasks) ? p.completed_tasks : [],
-        pending_tasks_list: Array.isArray(p.pending_tasks) ? p.pending_tasks : [],
-        delayed_tasks_list: Array.isArray(p.delayed_tasks) ? p.delayed_tasks : [],
+        ...json.progress,
+        completed_tasks_list: json.completed_tasks ?? [],
+        pending_tasks_list: json.pending_tasks ?? [],
+        delayed_tasks_list: json.delayed_tasks ?? [],
       });
     } catch (err) {
       setDetailError(err instanceof Error ? err.message : 'Failed to load project breakdown');

@@ -3,7 +3,6 @@ import {
   Plus,
   Search,
   FolderKanban,
-  ArrowLeft,
   Pencil,
   Archive,
   Users2,
@@ -368,11 +367,8 @@ function ProjectDetailModal({
         </div>
 
         <div className="flex justify-end gap-2 pt-2 border-t border-border/70">
-          <button type="button" onClick={onClose} className="btn-secondary">
-            <ArrowLeft size={16} /> Close
-          </button>
           {canEdit && (
-            <button type="button" onClick={() => onEdit(project)} className="btn-primary">
+            <button type="button" onClick={() => onEdit(project)} className="btn-blue">
               <Pencil size={16} /> Edit Project
             </button>
           )}

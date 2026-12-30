@@ -14,6 +14,7 @@ import type {
   Lookups,
   Role,
   DelayedOverview,
+  TaskPhoto,
 } from './types';
 
 export const API_URL =
@@ -372,6 +373,15 @@ export const api = {
     },
     remove(id: number | string): Promise<MessageResponse> {
       return request(`/api/tasks/${id}`, { method: 'DELETE' });
+    },
+    getPhoto(id: number | string): Promise<{ success: boolean; photo: TaskPhoto | null }> {
+      return request(`/api/tasks/${id}/photo`);
+    },
+    uploadPhoto(
+      id: number | string,
+      input: { image: string; latitude: number | null; longitude: number | null },
+    ): Promise<{ success: boolean; photo: TaskPhoto }> {
+      return request(`/api/tasks/${id}/photo`, { method: 'POST', body: input });
     },
     remarks(id: number | string): Promise<{ success: boolean; remarks: TaskRemark[] }> {
       return request(`/api/tasks/${id}/remarks`);
