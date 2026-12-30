@@ -43,7 +43,7 @@ export function ProjectsScreen() {
   const partnerOptions = useMemo(() => {
     const set = new Set<string>();
     projects.forEach((p) => {
-      (p.partner_organisations ?? []).forEach((partner) => {
+      (p.partners ?? []).forEach((partner) => {
         if (partner.trim()) set.add(partner.trim());
       });
     });
@@ -55,20 +55,20 @@ export function ProjectsScreen() {
       if (statusFilter !== 'All' && p.pro_status !== statusFilter) return false;
       if (
         partnerFilter !== 'All' &&
-        !(p.partner_organisations ?? []).includes(partnerFilter)
+        !(p.partners ?? []).includes(partnerFilter)
       ) {
         return false;
       }
       if (query.trim()) {
         const q = query.toLowerCase();
-        const partnerMatch = (p.partner_organisations ?? []).some((partner) =>
+        const partnerMatch = (p.partners ?? []).some((partner) =>
           partner.toLowerCase().includes(q),
         );
         return (
           p.pro_title.toLowerCase().includes(q) ||
           p.pro_description.toLowerCase().includes(q) ||
           p.pro_domain.toLowerCase().includes(q) ||
-          (p.district ?? '').toLowerCase().includes(q) ||
+          (p.pro_location ?? '').toLowerCase().includes(q) ||
           (p.pro_funder ?? '').toLowerCase().includes(q) ||
           partnerMatch
         );
@@ -120,7 +120,7 @@ export function ProjectsScreen() {
             Projects Directory
           </h1>
           <p className="text-sm text-muted mt-0.5">
-            Explore projects, partner organisations, districts, delivery progress, and assignments.
+            Explore projects, partner organisations, locations, delivery progress, and assignments.
           </p>
         </div>
         {canCreate && (
@@ -142,7 +142,7 @@ export function ProjectsScreen() {
     type="text"
     value={query}
     onChange={(e) => setQuery(e.target.value)}
-    placeholder="Search projects, partners, districts, or CSR..."
+    placeholder="Search projects, partners, locations, or CSR..."
     className="w-full !border-0 !bg-transparent !p-0 !m-0 !shadow-none !rounded-none text-sm text-stone-800 placeholder:text-stone-400 focus:!outline-none focus:!ring-0"
   />
 </div>
@@ -202,17 +202,17 @@ export function ProjectsScreen() {
                       <span className="text-saffron"><FolderKanban size={14} /></span>
                       <span>Project Officers: {p.coordinators?.length ?? 0}</span>
                     </div>
-                    {p.district && (
+                    {p.pro_location && (
                       <div className="flex items-center gap-1.5">
                         <span className="text-saffron"><MapPin size={14} /></span>
-                        <span>District: <strong className="text-charcoal">{p.district}</strong></span>
+                        <span>Location: <strong className="text-charcoal">{p.pro_location}</strong></span>
                       </div>
                     )}
-                    {p.partner_organisations && p.partner_organisations.length > 0 && (
+                    {p.partners && p.partners.length > 0 && (
                       <div className="flex items-start gap-1.5">
                         <span className="text-[#001CE8] mt-0.5"><Building2 size={14} /></span>
                         <span className="line-clamp-2">
-                          Partners: <strong className="text-charcoal">{p.partner_organisations.join(', ')}</strong>
+                          Partners: <strong className="text-charcoal">{p.partners.join(', ')}</strong>
                         </span>
                       </div>
                     )}
@@ -300,19 +300,19 @@ function ProjectDetailModal({
         <div className="flex items-center gap-2 flex-wrap">
           <span className={`badge ${projectStatusBadgeClass(project.pro_status)}`}>{project.pro_status}</span>
           <span className="text-xs text-muted">{project.pro_domain}</span>
-          {project.district && (
+          {project.pro_location && (
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-cream border border-border text-charcoal">
-              {project.district}
+              {project.pro_location}
             </span>
           )}
         </div>
 
         <p className="text-sm text-muted leading-relaxed">{project.pro_description}</p>
 
-        {project.extra_details && (
+        {project.pro_details && (
           <div className="rounded-xl bg-cream/40 border border-border/70 p-3.5 text-sm text-charcoal">
             <p className="text-[11px] uppercase font-semibold text-muted mb-1">Extra Details</p>
-            <p className="whitespace-pre-wrap">{project.extra_details}</p>
+            <p className="whitespace-pre-wrap">{project.pro_details}</p>
           </div>
         )}
 
@@ -333,11 +333,11 @@ function ProjectDetailModal({
 
        
 
-        {project.partner_organisations && project.partner_organisations.length > 0 && (
+        {project.partners && project.partners.length > 0 && (
           <div>
             <p className="text-xs text-muted mb-2">Partner Organisations</p>
             <div className="flex flex-wrap gap-2">
-              {project.partner_organisations.map((partner) => (
+              {project.partners.map((partner) => (
                 <span
                   key={partner}
                   className="px-3 py-1.5 rounded-lg bg-[#001CE8]/5 border border-[#001CE8]/20 text-xs font-medium text-[#001CE8]"

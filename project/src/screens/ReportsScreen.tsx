@@ -32,6 +32,8 @@ type ReportSlug =
   | 'priority'
   | 'by-domain'
   | 'funders'
+  | 'partners'
+  | 'delay-reasons'
   | 'monthly-activity';
 
 interface ReportConfig {
@@ -39,7 +41,7 @@ interface ReportConfig {
   label: string;
   adminOnly: boolean;
   icon: typeof BarChart3;
-  filters: ('project_id' | 'status' | 'priority' | 'date_range' | 'district' | 'partner')[];
+  filters: ('project_id' | 'status' | 'priority' | 'date_range' | 'location' | 'partner')[];
   dateLabel?: string;
 }
 
@@ -49,7 +51,7 @@ const REPORTS: ReportConfig[] = [
     label: 'Project Summary Report',
     adminOnly: false,
     icon: BarChart3,
-    filters: ['status', 'district', 'partner'],
+    filters: ['status', 'location', 'partner'],
   },
   {
     slug: 'task-status',
@@ -63,7 +65,7 @@ const REPORTS: ReportConfig[] = [
     label: 'Completed Project Report',
     adminOnly: false,
     icon: FolderCheck,
-    filters: ['district', 'partner'],
+    filters: ['location', 'partner'],
   },
   {
     slug: 'priority',
@@ -88,6 +90,21 @@ const REPORTS: ReportConfig[] = [
     icon: Building2,
     filters: ['status', 'date_range'],
     dateLabel: 'Project Start Date',
+  },
+  {
+    slug: 'partners',
+    label: 'Partnering Organisation Report',
+    adminOnly: false,
+    icon: Building2,
+    filters: ['status', 'date_range'],
+    dateLabel: 'Project Start Date',
+  },
+  {
+    slug: 'delay-reasons',
+    label: 'Delay Reasons Report',
+    adminOnly: false,
+    icon: AlertCircle,
+    filters: ['project_id'],
   },
   {
     slug: 'monthly-activity',
@@ -420,7 +437,9 @@ export function ReportsScreen() {
   const [projectId, setProjectId] = useState('');
   const [status, setStatus] = useState('');
   const [priority, setPriority] = useState('');
-  const [districtFilter, setDistrictFilter] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
+  const [debouncedLocation, setDebouncedLocation] = useState('');
+  const [debouncedPartner, setDebouncedPartner] = useState('');
   const [partnerFilter, setPartnerFilter] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -459,7 +478,7 @@ export function ReportsScreen() {
     setProjectId('');
     setStatus('');
     setPriority('');
-    setDistrictFilter('');
+    setLocationFilter('');
     setPartnerFilter('');
     setFromDate('');
     setToDate('');
@@ -467,6 +486,15 @@ export function ReportsScreen() {
   };
 
   // Build query string for active report
+  // Location and partner filters are sent to the server (so CSV matches), after a short pause in typing
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedLocation(locationFilter.trim());
+      setDebouncedPartner(partnerFilter.trim());
+    }, 400);
+    return () => clearTimeout(t);
+  }, [locationFilter, partnerFilter]);
+
   const buildQueryString = (asCsv = false): string => {
     const params = new URLSearchParams();
     if (asCsv) params.set('format', 'csv');
@@ -479,6 +507,12 @@ export function ReportsScreen() {
     }
     if (activeConfig.filters.includes('priority') && priority) {
       params.set('priority', priority);
+    }
+    if (activeConfig.filters.includes('location') && debouncedLocation) {
+      params.set('location', debouncedLocation);
+    }
+    if (activeConfig.filters.includes('partner') && debouncedPartner) {
+      params.set('partner', debouncedPartner);
     }
     if (activeConfig.filters.includes('date_range')) {
       if (fromDate) params.set('from', fromDate);
@@ -532,7 +566,7 @@ export function ReportsScreen() {
     return () => {
       cancelled = true;
     };
-  }, [activeConfig.slug, projectId, status, priority, fromDate, toDate]);
+  }, [activeConfig.slug, projectId, status, priority, fromDate, toDate, debouncedLocation, debouncedPartner]);
 
   // Apply client-side District & Partner filters for instant responsiveness
   const rows = useMemo(() => {
@@ -547,7 +581,7 @@ export function ReportsScreen() {
       }
       return true;
     });
-  }, [data?.rows, status, activeConfig.slug, activeConfig.filters, districtFilter, partnerFilter]);
+  }, [data?.rows, status, activeConfig.slug, activeConfig.filters, locationFilter, partnerFilter]);
 
   // 1. Save as CSV via backend ?format=csv
   const handleExportCsv = async () => {
@@ -776,12 +810,12 @@ export function ReportsScreen() {
     let tableRows: string[][] = [];
 
     if (activeConfig.slug === 'project-summary' || activeConfig.slug === 'completed-projects') {
-      headers = ['Project', 'Domain', 'District', 'Partners', 'Manager', 'Status', 'Completion'];
+      headers = ['Project', 'Domain', 'Location', 'Partners', 'Manager', 'Status', 'Completion'];
       tableRows = rows.slice(0, maxRows).map((r) => [
         String(r.pro_title ?? '—'),
         String(r.pro_domain ?? '—'),
-        String(r.district ?? '—'),
-        formatPartners(r.partner_organisations),
+        String(r.pro_location ?? '—'),
+        formatPartners(r.partners),
         String(r.manager_name ?? '—'),
         String(r.pro_status ?? '—'),
         `${Number(r.completion_percentage ?? 0)}%`,
@@ -795,11 +829,27 @@ export function ReportsScreen() {
         String(r.task_priority ?? '—'),
         String(r.task_status ?? '—').replace('_', ' '),
         formatDate(r.deadline),
-        String(r.overdue_reason ?? '—'),
+        String(r.delay_reason ?? '—'),
       ]);
-    } else if (activeConfig.slug === 'by-domain' || activeConfig.slug === 'funders') {
+    } else if (activeConfig.slug === 'delay-reasons') {
+      headers = ['Reason for Delay', 'Delayed Tasks', 'Projects', 'Tasks'];
+      tableRows = rows.slice(0, maxRows).map((r) => [
+        String(r.reason ?? '—'),
+        String(r.delayed_tasks ?? 0),
+        String(r.projects ?? '—'),
+        String(r.tasks ?? '—'),
+      ]);
+    } else if (
+      activeConfig.slug === 'by-domain' ||
+      activeConfig.slug === 'funders' ||
+      activeConfig.slug === 'partners'
+    ) {
       headers = [
-        activeConfig.slug === 'by-domain' ? 'Domain' : 'Funder / CSR',
+        activeConfig.slug === 'by-domain'
+          ? 'Domain'
+          : activeConfig.slug === 'partners'
+            ? 'Partnering Organisation'
+            : 'Funder / CSR',
         'Projects',
         'Planning',
         'Ongoing',
@@ -895,7 +945,7 @@ export function ReportsScreen() {
   })();
 
   const hasActiveFilters = Boolean(
-    projectId || status || priority || districtFilter || partnerFilter || fromDate || toDate,
+    projectId || status || priority || locationFilter || partnerFilter || fromDate || toDate,
   );
 
   return (
@@ -1127,16 +1177,16 @@ export function ReportsScreen() {
             </div>
           )}
 
-          {activeConfig.filters.includes('district') && (
+          {activeConfig.filters.includes('location') && (
             <div>
               <label className="block text-[11px] font-semibold uppercase text-muted mb-1">
-                District
+                Location
               </label>
               <input
                 type="text"
-                value={districtFilter}
-                onChange={(e) => setDistrictFilter(e.target.value)}
-                placeholder="Filter district…"
+                value={locationFilter}
+                onChange={(e) => setLocationFilter(e.target.value)}
+                placeholder="Filter location…"
                 className="rounded-xl border border-border bg-white px-3 py-1.5 text-xs text-charcoal w-36"
               />
             </div>
@@ -1191,7 +1241,7 @@ export function ReportsScreen() {
                 setProjectId('');
                 setStatus('');
                 setPriority('');
-                setDistrictFilter('');
+                setLocationFilter('');
                 setPartnerFilter('');
                 setFromDate('');
                 setToDate('');
@@ -1266,7 +1316,7 @@ export function ReportsScreen() {
                   <tr className="border-b border-border/70 bg-cream/20 text-xs uppercase text-muted">
                     <th className="py-3 px-4">Project</th>
                     <th className="py-3 px-4">Domain &amp; Funder</th>
-                    <th className="py-3 px-4">District</th>
+                    <th className="py-3 px-4">Location</th>
                     <th className="py-3 px-4">Partners</th>
                     <th className="py-3 px-4">Manager &amp; Project Officers</th>
                     <th className="py-3 px-4">Timeline</th>
@@ -1292,10 +1342,10 @@ export function ReportsScreen() {
                           </div>
                         </td>
                         <td className="py-3 px-4 text-xs text-charcoal">
-                          {String(r.district ?? '—')}
+                          {String(r.pro_location ?? '—')}
                         </td>
                         <td className="py-3 px-4 text-xs text-muted">
-                          {formatPartners(r.partner_organisations)}
+                          {formatPartners(r.partners)}
                         </td>
                         <td className="py-3 px-4 text-xs">
                           <div className="font-medium text-charcoal">
@@ -1400,7 +1450,7 @@ export function ReportsScreen() {
                           )}
                         </td>
                         <td className="py-3 px-4 text-xs text-muted">
-                          {r.overdue_reason ? String(r.overdue_reason) : '—'}
+                          {r.delay_reason ? String(r.delay_reason) : '—'}
                         </td>
                       </tr>
                     );
@@ -1410,12 +1460,18 @@ export function ReportsScreen() {
             )}
 
             {/* 5 & 6: Projects by Domain & Funder Reports */}
-            {(activeConfig.slug === 'by-domain' || activeConfig.slug === 'funders') && (
+            {(activeConfig.slug === 'by-domain' ||
+              activeConfig.slug === 'funders' ||
+              activeConfig.slug === 'partners') && (
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-border/70 bg-cream/20 text-xs uppercase text-muted">
                     <th className="py-3 px-4">
-                      {activeConfig.slug === 'by-domain' ? 'Domain' : 'Funder / CSR Partner'}
+                      {activeConfig.slug === 'by-domain'
+                        ? 'Domain'
+                        : activeConfig.slug === 'partners'
+                          ? 'Partnering Organisation'
+                          : 'Funder / CSR'}
                     </th>
                     <th className="py-3 px-4">Total Projects</th>
                     <th className="py-3 px-4">Planning</th>
@@ -1460,6 +1516,30 @@ export function ReportsScreen() {
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            )}
+
+            {/* Delay Reasons Report */}
+            {activeConfig.slug === 'delay-reasons' && (
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-border/70 bg-cream/20 text-xs uppercase text-muted">
+                    <th className="py-3 px-4">Reason for Delay</th>
+                    <th className="py-3 px-4">Delayed Tasks</th>
+                    <th className="py-3 px-4">Projects</th>
+                    <th className="py-3 px-4">Tasks</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/50">
+                  {rows.map((r, idx) => (
+                    <tr key={String(r.reason ?? idx)} className="hover:bg-cream/20">
+                      <td className="py-3 px-4 font-medium text-charcoal">{String(r.reason ?? '—')}</td>
+                      <td className="py-3 px-4 font-semibold text-red-700">{String(r.delayed_tasks ?? 0)}</td>
+                      <td className="py-3 px-4 text-xs text-muted">{String(r.projects ?? '—')}</td>
+                      <td className="py-3 px-4 text-xs text-muted">{String(r.tasks ?? '—')}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             )}

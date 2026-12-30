@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../auth';
 import { api, ApiRequestError } from '../api';
+import { useLookups } from '../useLookups';
 import { usePortfolio } from '../usePortfolio';
 import { useToast } from '../components/Toast';
 import { confirm } from '../components/Confirm';
@@ -31,15 +32,6 @@ import type { Task, TaskStatus, TaskPriority } from '../types';
 const STATUS_FILTERS: ('All' | TaskStatus)[] = ['All', 'Pending', 'In_Progress', 'Completed'];
 const PRIORITY_FILTERS: ('All' | TaskPriority)[] = ['All', 'Low', 'Medium', 'High'];
 
-const OVERDUE_REASONS = [
-  'Field / Weather Delay',
-  'Stakeholder / Partner Delay',
-  'Budget / Resource Constraint',
-  'Dependency on Another Task',
-  'Scope Change',
-  'Staffing / Availability',
-  'Other',
-];
 
 interface TaskEvidence {
   photoUrl: string;
@@ -73,6 +65,8 @@ export function TasksScreen() {
 
   const [optimisticStatuses, setOptimisticStatuses] = useState<Record<number, TaskStatus>>({});
 
+  const { lookups } = useLookups();
+  const OVERDUE_REASONS = lookups.delay_reasons;
   const [overdueTarget, setOverdueTarget] = useState<{ task: Task; nextStatus: TaskStatus } | null>(null);
   const [overdueReason, setOverdueReason] = useState('');
   const [overdueRemark, setOverdueRemark] = useState('');
@@ -117,8 +111,8 @@ export function TasksScreen() {
     const isOfficer = user?.role === 'Coordinator';
     if (isOfficer && isTaskOverdue(task)) {
       setOverdueTarget({ task, nextStatus: next });
-      setOverdueReason(task.overdue_reason ?? '');
-      setOverdueRemark(task.overdue_remark ?? '');
+      setOverdueReason(task.latest_reason ?? '');
+      setOverdueRemark('');
       return;
     }
 
@@ -150,14 +144,16 @@ export function TasksScreen() {
       notify('Please select a reason for the delay.', 'error');
       return;
     }
+    if (overdueReason === 'Other' && !overdueRemark.trim()) {
+      notify('Please describe the reason in the remark when you choose "Other".', 'error');
+      return;
+    }
     setSavingOverdue(true);
     try {
       await api.tasks.updateStatus(overdueTarget.task.task_id, overdueTarget.nextStatus, {
-        overdue_reason: overdueReason,
-        overdue_remark: overdueRemark.trim(),
+        remark_reason: overdueReason,
+        ...(overdueRemark.trim() ? { remark: overdueRemark.trim() } : {}),
       });
-      const logText = `[Delayed - ${overdueReason}]${overdueRemark.trim() ? ` ${overdueRemark.trim()}` : ''}`;
-      await api.tasks.addRemark(overdueTarget.task.task_id, logText).catch(() => {});
       await reload();
       notify(`Task marked ${taskStatusDisplay(overdueTarget.nextStatus)} with delay reason.`);
       setOverdueTarget(null);
@@ -378,10 +374,10 @@ export function TasksScreen() {
                       <span>•</span>
                       <span>Due {formatDate(t.deadline)}</span>
                     </div>
-                    {t.overdue_reason && (
+                    {t.latest_reason && (
                       <p className="text-[11px] text-red-700 mt-1">
-                        <strong>Delay Reason:</strong> {t.overdue_reason}
-                        {t.overdue_remark ? ` — ${t.overdue_remark}` : ''}
+                        <strong>Delay Reason:</strong> {t.latest_reason}
+                        {t.latest_remark ? ` — ${t.latest_remark}` : ''}
                       </p>
                     )}
                     {showRemarks && <TaskRemarks task={t} />}
@@ -591,7 +587,7 @@ export function TasksScreen() {
             </div>
 
             <div>
-              <label className="field-label">Remark (Optional)</label>
+              <label className="field-label">Remark {overdueReason === 'Other' ? '*' : '(Optional)'}</label>
               <textarea
                 className="field-input min-h-[84px] resize-y"
                 placeholder="Add context or next steps…"
