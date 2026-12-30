@@ -11,37 +11,65 @@ import type {
   LeaveBalances,
   LeaveStatus,
   ApiError,
+  Lookups,
+  Role,
+  DelayedOverview,
 } from './types';
 
 export const API_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ||
   'https://sevavardhini-backend.onrender.com';
 
-const USE_MOCK = true; // Flip to false once the backend finishes the registration endpoints
-
 export interface ManagedUser {
   user_id: number;
   name: string;
   email: string;
-  role: 'Admin' | 'Project Manager' | 'Coordinator';
+  role: Role;
   is_active: boolean;
-  has_password: boolean; // false => Pending Setup
+  // Backend status: Active, Invited, Invite expired or Inactive
+  status: 'Active' | 'Invited' | 'Invite expired' | 'Inactive';
 }
 
 export interface InviteResponse {
   success: boolean;
+  message?: string;
   inviteLink: string;
   expiresAt: string;
   user?: ManagedUser;
 }
 
-// Temporary in-memory mock store for local testing
-let mockUsers: ManagedUser[] = [
-  { user_id: 1, name: 'Simran', email: 'simran@sevavardhini.org', role: 'Admin', is_active: true, has_password: true },
-  { user_id: 2, name: 'Angela', email: 'angela@sevavardhini.org', role: 'Project Manager', is_active: true, has_password: true },
-  { user_id: 3, name: 'Yash', email: 'yash@sevavardhini.org', role: 'Project Manager', is_active: true, has_password: true },
-  { user_id: 4, name: 'Aarin', email: 'aarin@sevavardhini.org', role: 'Coordinator', is_active: true, has_password: false },
-];
+interface ApiUser {
+  user_id: number;
+  user_name: string;
+  email: string;
+  role: Role;
+  user_is_active: boolean;
+  status: ManagedUser['status'];
+}
+
+const toManagedUser = (u: ApiUser): ManagedUser => ({
+  user_id: u.user_id,
+  name: u.user_name,
+  email: u.email,
+  role: u.role,
+  is_active: u.user_is_active,
+  status: u.status,
+});
+
+interface ApiInvite {
+  invite_link?: string | null;
+  invite_path?: string;
+  expires_at: string;
+}
+
+// The backend gives a ready link when APP_URL is set, otherwise only the path
+const toInviteResponse = (data: { success: boolean; message?: string; user?: ApiUser; invite: ApiInvite }): InviteResponse => ({
+  success: data.success,
+  message: data.message,
+  inviteLink: data.invite.invite_link || `${window.location.origin}${data.invite.invite_path ?? ''}`,
+  expiresAt: data.invite.expires_at,
+  user: data.user ? toManagedUser(data.user) : undefined,
+});
 
 const TOKEN_KEY = 'ngo_token';
 const USER_KEY = 'ngo_user';
@@ -182,6 +210,14 @@ interface MessageResponse {
   message: string;
 }
 
+// The backend sends partners as [{ partner_id, partner_name }]. The screens use plain names.
+type RawProject = Omit<Project, 'partners'> & { partners?: ({ partner_id: number; partner_name: string } | string)[] };
+const normProject = (p: RawProject): Project => ({
+  ...p,
+  pro_location: p.pro_location ?? '',
+  partners: (p.partners ?? []).map((x) => (typeof x === 'string' ? x : x.partner_name)),
+});
+
 export const api = {
   auth: {
     login(email: string, password: string): Promise<LoginResponse> {
@@ -200,25 +236,19 @@ export const api = {
         body: { current_password, new_password },
       });
     },
-   checkInvite(token: string): Promise<{ success: boolean; name: string; email: string }> {
-  if (USE_MOCK) {
-    if (token === 'expired') {
-      return Promise.reject(new ApiRequestError('This invite link has expired or already been used.', 400));
-    }
-    const raw = localStorage.getItem('mockInvites');
-    const invites: Record<string, { name: string; email: string }> = raw ? JSON.parse(raw) : {};
-    const match = invites[token];
-    if (match) {
-      return Promise.resolve({ success: true, name: match.name, email: match.email });
-    }
-    return Promise.reject(new ApiRequestError('This invite link is invalid or expired.', 400));
-  }
-  return request(`/api/auth/invite/${encodeURIComponent(token)}`, { noAuth: true });
-},
+    checkInvite(token: string): Promise<{ success: boolean; name: string; email: string; role: Role; is_new_account: boolean }> {
+      return request<{ success: boolean; invite: { user_name: string; email: string; role: Role; is_new_account: boolean } }>(
+        `/api/auth/invite/${encodeURIComponent(token)}`,
+        { noAuth: true },
+      ).then((r) => ({
+        success: r.success,
+        name: r.invite.user_name,
+        email: r.invite.email,
+        role: r.invite.role,
+        is_new_account: r.invite.is_new_account,
+      }));
+    },
     setPassword(token: string, password: string): Promise<MessageResponse> {
-      if (USE_MOCK) {
-        return Promise.resolve({ success: true, message: 'Password set successfully. You can now sign in.' });
-      }
       return request<MessageResponse>('/api/auth/set-password', {
         method: 'POST',
         body: { token, password },
@@ -229,72 +259,52 @@ export const api = {
 
   users: {
     list(): Promise<{ success: boolean; users: ManagedUser[] }> {
-      if (USE_MOCK) {
-        return Promise.resolve({ success: true, users: [...mockUsers] });
-      }
-      return request('/api/users');
+      return request<{ success: boolean; users: ApiUser[] }>('/api/users').then((r) => ({
+        success: r.success,
+        users: r.users.map(toManagedUser),
+      }));
     },
-    create(payload: {
-      name: string;
-      email: string;
-      role: 'Admin' | 'Project Manager' | 'Coordinator';
-    }): Promise<InviteResponse> {
-      if (USE_MOCK) {
-        const newUser: ManagedUser = {
-          user_id: Date.now(),
-          name: payload.name,
-          email: payload.email,
-          role: payload.role,
-          is_active: true,
-          has_password: false,
-        };
-        mockUsers = [newUser, ...mockUsers];
-
-        const token = `mock-${newUser.user_id}`;
-        const raw = localStorage.getItem('mockInvites');
-        const invites = raw ? JSON.parse(raw) : {};
-        invites[token] = { name: newUser.name, email: newUser.email };
-        localStorage.setItem('mockInvites', JSON.stringify(invites));
-
-        const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
-        return Promise.resolve({
-          success: true,
-          user: newUser,
-          inviteLink: `${window.location.origin}/set-password?token=${token}`,
-          expiresAt,
-        });
-      }
-      return request<InviteResponse>('/api/users', { method: 'POST', body: payload });
+    create(payload: { name: string; email: string; role: Role }): Promise<InviteResponse> {
+      return request<{ success: boolean; message?: string; user: ApiUser; invite: ApiInvite }>('/api/users', {
+        method: 'POST',
+        body: { user_name: payload.name, email: payload.email, role: payload.role },
+      }).then(toInviteResponse);
     },
     newInvite(userId: number | string): Promise<InviteResponse> {
-      if (USE_MOCK) {
-        const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
-        return Promise.resolve({
-          success: true,
-          inviteLink: `${window.location.origin}/set-password?token=mock-${userId}-${Date.now()}`,
-          expiresAt,
-        });
-      }
-      return request<InviteResponse>(`/api/users/${userId}/invite`, { method: 'POST' });
+      return request<{ success: boolean; message?: string; user: ApiUser; invite: ApiInvite }>(
+        `/api/users/${userId}/invite`,
+        { method: 'POST' },
+      ).then(toInviteResponse);
     },
     toggleStatus(userId: number | string, is_active: boolean): Promise<{ success: boolean; user?: ManagedUser }> {
-      if (USE_MOCK) {
-        mockUsers = mockUsers.map((u) => (u.user_id === userId ? { ...u, is_active } : u));
-        return Promise.resolve({ success: true });
-      }
-      return request(`/api/users/${userId}/status`, {
+      return request<{ success: boolean; user?: ApiUser }>(`/api/users/${userId}`, {
         method: 'PATCH',
-        body: { is_active },
-      });
+        body: { user_is_active: is_active },
+      }).then((r) => ({ success: r.success, user: r.user ? toManagedUser(r.user) : undefined }));
+    },
+  },
+
+  lookups: {
+    get(): Promise<Lookups> {
+      return request<Lookups & { success: boolean }>('/api/lookups');
+    },
+    add(type: 'domains' | 'funders' | 'partners', name: string): Promise<{ success: boolean; item: { id: number; name: string } }> {
+      return request(`/api/lookups/${type}`, { method: 'POST', body: { name } });
     },
   },
 
   projects: {
-    list(params?: { status?: string; q?: string; partner?: string }): Promise<{ success: boolean; projects: Project[] }> {
-      return request('/api/projects', { query: params });
+    list(params?: { status?: string; q?: string; partner?: string; domain?: string; funder?: string; location?: string }): Promise<{ success: boolean; projects: Project[] }> {
+      return request<{ success: boolean; projects: RawProject[] }>('/api/projects', { query: params }).then((r) => ({
+        success: r.success,
+        projects: (r.projects ?? []).map(normProject),
+      }));
     },
     get(id: number | string): Promise<{ success: boolean; project: Project }> {
-      return request(`/api/projects/${id}`);
+      return request<{ success: boolean; project: RawProject }>(`/api/projects/${id}`).then((r) => ({
+        success: r.success,
+        project: normProject(r.project),
+      }));
     },
     managers(): Promise<{ success: boolean; managers: Coordinator[] }> {
       return request('/api/projects/managers');
@@ -303,16 +313,25 @@ export const api = {
       return request('/api/projects/coordinators');
     },
     create(input: ProjectInput): Promise<{ success: boolean; project: Project }> {
-      return request('/api/projects', { method: 'POST', body: input });
+      return request<{ success: boolean; project: RawProject }>('/api/projects', { method: 'POST', body: input }).then((r) => ({
+        success: r.success,
+        project: normProject(r.project),
+      }));
     },
     update(id: number | string, input: ProjectInput): Promise<{ success: boolean; project: Project }> {
-      return request(`/api/projects/${id}`, { method: 'PATCH', body: input });
+      return request<{ success: boolean; project: RawProject }>(`/api/projects/${id}`, { method: 'PATCH', body: input }).then((r) => ({
+        success: r.success,
+        project: normProject(r.project),
+      }));
     },
     remove(id: number | string): Promise<MessageResponse> {
       return request(`/api/projects/${id}`, { method: 'DELETE' });
     },
     archived(): Promise<{ success: boolean; projects: Project[] }> {
-      return request('/api/projects/archived');
+      return request<{ success: boolean; projects: RawProject[] }>('/api/projects/archived').then((r) => ({
+        success: r.success,
+        projects: (r.projects ?? []).map(normProject),
+      }));
     },
     restore(id: number | string): Promise<MessageResponse> {
       return request(`/api/projects/${id}/restore`, { method: 'POST' });
@@ -344,7 +363,7 @@ export const api = {
     updateStatus(
       id: number | string,
       task_status: string,
-      extra?: { overdue_reason?: string; overdue_remark?: string },
+      extra?: { remark_reason?: string; remark?: string },
     ): Promise<{ success: boolean; task: Task }> {
       return request(`/api/tasks/${id}/status`, {
         method: 'PATCH',
@@ -357,8 +376,17 @@ export const api = {
     remarks(id: number | string): Promise<{ success: boolean; remarks: TaskRemark[] }> {
       return request(`/api/tasks/${id}/remarks`);
     },
-    addRemark(id: number | string, remark: string): Promise<{ success: boolean; remark?: TaskRemark }> {
-      return request(`/api/tasks/${id}/remarks`, { method: 'POST', body: { remark } });
+    addRemark(
+      id: number | string,
+      input: { remark_reason?: string; remark_text?: string },
+    ): Promise<{ success: boolean; remark?: TaskRemark }> {
+      return request(`/api/tasks/${id}/remarks`, { method: 'POST', body: input });
+    },
+  },
+
+  progress: {
+    delayed(params?: { project_id?: number; reason?: string }): Promise<DelayedOverview> {
+      return request('/api/progress/delayed', { query: params as Record<string, string | number | undefined> });
     },
   },
 

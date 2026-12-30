@@ -46,8 +46,9 @@ export function TaskRemarks({ task }: Props) {
     if (!remark) return;
     setSubmitting(true);
     try {
-      const res = await api.tasks.addRemark(task.task_id, remark);
-      setRemarks((prev) => [...prev, res.remark ?? { remark_id: Date.now(), task_id: task.task_id, remark, created_at: new Date().toISOString(), created_by_name: user?.user_name ?? null }]);
+      await api.tasks.addRemark(task.task_id, { remark_text: remark });
+      const fresh = await api.tasks.remarks(task.task_id);
+      setRemarks(fresh.remarks ?? []);
       setText('');
     } catch (err) {
       notify(err instanceof ApiRequestError ? err.message : 'Cannot reach the server, please try again', 'error');
@@ -76,9 +77,14 @@ export function TaskRemarks({ task }: Props) {
         <ol className="space-y-1.5">
           {sorted.map((r) => (
             <li key={r.remark_id} className="text-xs text-charcoal leading-relaxed">
-              <span className="font-medium">{r.created_by_name ?? 'User'}</span>
+              <span className="font-medium">{r.remark_by ?? r.created_by_name ?? 'User'}</span>
               <span className="text-muted"> · {formatDate(r.created_at)} · </span>
-              {r.remark}
+              {r.remark_reason && (
+                <span className="inline-block px-1.5 py-0.5 mr-1 rounded bg-amber-100 text-amber-800 font-medium">
+                  {r.remark_reason}
+                </span>
+              )}
+              {r.remark_text ?? r.remark}
             </li>
           ))}
         </ol>

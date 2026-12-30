@@ -34,10 +34,10 @@ export interface Project {
   pro_managed_by: number;
   manager_name: string;
   coordinators: Coordinator[];
-  // New fields for Wave 2
-  district?: string | null;
-  partner_organisations?: string[];
-  extra_details?: string | null;
+  pro_location: string;
+  partners: string[];
+  pro_details?: string | null;
+  duration_days?: number | null;
 }
 
 export interface ProjectInput {
@@ -50,10 +50,9 @@ export interface ProjectInput {
   end_date?: string;
   pro_managed_by?: number;
   coordinator_ids?: number[];
-  // New fields for Wave 2
-  district?: string;
-  partner_organisations?: string[];
-  extra_details?: string;
+  pro_location?: string;
+  partners?: string[];
+  pro_details?: string;
 }
 
 export type TaskStatus = 'Pending' | 'In_Progress' | 'Completed';
@@ -70,9 +69,10 @@ export interface Task {
   task_status: TaskStatus;
   task_priority: TaskPriority;
   deadline: string | null;
-  // New optional fields for Wave 3 (overdue tracking)
-  overdue_reason?: string | null;
-  overdue_remark?: string | null;
+  // Delay tracking (from the backend)
+  latest_reason?: string | null;
+  latest_remark?: string | null;
+  remark_required?: boolean;
 }
 
 export interface TaskInput {
@@ -83,17 +83,33 @@ export interface TaskInput {
   task_priority?: TaskPriority;
   deadline?: string | null;
   task_status?: TaskStatus;
-  overdue_reason?: string;
-  overdue_remark?: string;
 }
 
 export interface TaskRemark {
   remark_id: number;
   task_id: number;
   remark: string;
+  remark_text?: string;
+  remark_reason?: string | null;
+  remark_by?: string | null;
   created_by?: number;
   created_by_name?: string | null;
   created_at: string | null;
+}
+
+export interface Lookups {
+  domains: string[];
+  funders: string[]; // first entry is always 'NA'
+  partners: { partner_id: number; partner_name: string }[];
+  delay_reasons: string[];
+}
+
+export interface DelayedOverview {
+  success: boolean;
+  total_delayed: number;
+  count: number;
+  reasons: { reason: string; count: number }[];
+  tasks: Task[];
 }
 
 export interface ApiError {
